@@ -16,6 +16,7 @@ const TYPES = [
   { t: 'Я вернула долг', sign: -1, grp: '', person: true, to: false, hint: 'В том числе платёж по рассрочке' },
   { t: 'Корректировка +', sign: 1, grp: '', person: false, to: false, hint: 'Сверка: в банке больше' },
   { t: 'Корректировка −', sign: -1, grp: '', person: false, to: false, hint: 'Сверка: в банке меньше' },
+  { t: 'Возврат покупки', sign: 1, grp: 'exp', person: false, to: false, virt: true, hint: 'Вернули деньги за покупку: расход категории уменьшится, деньги вернутся в её карман (это не доход). Кешбэк — «Доход» → «Банк» → «Кэшбэк и бонусы»' },
 ];
 const TYPE = Object.fromEntries(TYPES.map(x => [x.t, x]));
 const MONTHS = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
@@ -152,7 +153,7 @@ function validate(o) {
   }
   if (o.date < S.cfg.startDate) return 'Дата раньше начала учёта (' + S.cfg.startDate.split('-').reverse().join('.') + ')';
   const T = TYPE[o.type]; if (!T) return 'Выбери тип';
-  if (!(o.amount > 0)) return 'Сумма должна быть больше нуля';
+  if (!((o.refund ? -o.amount : o.amount) > 0)) return 'Сумма должна быть больше нуля';
   if (!S.cfg.accounts.some(a => a.name === o.account)) return 'Выбери счёт';
   if (T.grp === 'exp' && !S.cfg.exp.some(c => c.cat === o.cat && c.subs.some(s => s.name === o.sub))) return 'Выбери категорию и подкатегорию';
   if (T.grp === 'inc' && !S.cfg.inc.some(c => c.cat === o.cat && c.subs.includes(o.sub))) return 'Выбери категорию дохода';
@@ -525,7 +526,7 @@ function payMatches(p, due) {
     if (p.debtId) { const dd = debts().find(x => x.id === p.debtId); return o.payId === p.id || (o.type === 'Я вернула долг' && !!dd && debtOpMatch(dd, o)); }
     if (o.payId) return o.payId === p.id;
     if (shared) return false;                                   // одинаковая категория у нескольких платежей — нужна явная отметка
-    if (p.kind === 'out') return o.type === 'Расход' && o.cat === p.cat && o.sub === p.sub;
+    if (p.kind === 'out') return o.type === 'Расход' && !o.refund && o.cat === p.cat && o.sub === p.sub;
     if (p.person) return o.type === 'Помощь' && o.person === p.person;
     if (p.toSavings) return o.type === 'Доход' && o.cat === p.cat && o.sub === p.sub && o.account === p.account;
     return o.type === 'Доход' && o.cat === p.cat && o.sub === p.sub;
@@ -744,7 +745,7 @@ function goTo(key) {
 const FIN_TABS = ['overview', 'history', 'budget', 'analytics', 'report'], LIFE_TABS = ['today', 'day', 'days', 'lifeset', 'char'];
 function setTab(t) {
   S.tab = t;
-  const nav = FIN_TABS.includes(t) ? 'fin' : LIFE_TABS.includes(t) ? 'today' : t;
+  const nav = FIN_TABS.includes(t) ? 'fin' : LIFE_TABS.includes(t) ? 'today' : t === 'import' ? 'more' : t;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === nav));
   const bs = $('#brandSub'); if (bs) bs.textContent = '· ' + ({ fin: 'Финансы', add: 'Финансы', today: 'Сегодня', plan: 'План', more: 'Ещё' }[nav] || '');
   render(); window.scrollTo(0, 0);
@@ -762,7 +763,7 @@ function render() {
   $('#monthBar').style.visibility = (!FIN_TABS.includes(S.tab) || (S.tab === 'analytics' && anState().p !== 'm') || (S.tab === 'history' && S.hf && S.hf.per !== 'month')) ? 'hidden' : 'visible';
   renderFinNav();
   ({ overview: renderOverview, history: renderHistory, add: renderAdd, budget: renderBudget, more: renderMore, analytics: renderAnalytics, report: renderReport,
-    today: renderToday, day: renderDay, days: renderDays, lifeset: renderLifeSet, plan: renderPlan, char: renderChar })[S.tab]();
+    today: renderToday, day: renderDay, days: renderDays, lifeset: renderLifeSet, plan: renderPlan, char: renderChar, import: renderImport })[S.tab]();
 }
 
 // ---------- Обзор ----------
@@ -973,15 +974,20 @@ function renderHistory() {
   <div class="hsum">Найдено: <b>${list.length}</b> · пришло <b class="pos">+${money(inS)}</b> · ушло <b class="neg">−${money(outS)}</b><div class="sub">без переводов между своими счетами и ошибочных операций</div></div>`;
   let day = '';
   if (!list.length) html += `<div class="card"><div class="row muted">${nF || q ? 'Ничего не найдено — поменяй фильтры или поиск.' : 'В этом месяце операций нет. Нажми «+».'}</div></div>`;
+  const seenG = new Set();
   for (const o of list) {
+    if (o.groupId) { if (seenG.has(o.groupId)) continue; seenG.add(o.groupId); }
     if (o.date !== day) { if (day) html += '</div>'; day = o.date; const d = new Date(o.date + 'T00:00'); html += `<div class="day">${d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long', ...(f.per !== 'month' ? { year: 'numeric' } : {}) })}</div><div class="card">`; }
     const T = TYPE[o.type], err = validate(o);
     const sign = !T ? '' : T.to ? '⇄ ' : T.sign > 0 ? '+' : '−';
-    const what = T && T.grp ? `${o.cat} · ${o.sub}` : (o.person || (T && T.to ? `${o.account} → ${o.to}` : o.type));
-    const c = curOf(o.account);
-    const amt = T && T.fx ? `−${fmt(o.amount, c)}<br>+${fmt(o.amountTo, curOf(o.to))}` : sign + fmt(o.amount, c);
+    const grp = o.groupId ? live().filter(x => x.groupId === o.groupId) : null, gByAcc = grp && new Set(grp.map(x => x.account)).size > 1;
+    let what = T && T.grp ? `${o.cat} · ${o.sub}` : (o.person || (T && T.to ? `${o.account} → ${o.to}` : o.type));
+    if (grp) what = gByAcc ? `💳 ${o.cat} · ${o.sub} · ${grp.length} счёта` : `🧾 Чек: ${[...new Set(grp.map(x => x.sub || x.cat))].join(', ')}`;
+    if (o.refund) what = `↩ Возврат · ${o.cat} · ${o.sub}`;
+    const c = curOf(o.account), gsum = grp ? r2(grp.reduce((a, x) => a + x.amount, 0)) : o.amount;
+    const amt = T && T.fx ? `−${fmt(o.amount, c)}<br>+${fmt(o.amountTo, curOf(o.to))}` : o.refund ? '+' + fmt(-o.amount, c) : sign + fmt(gsum, c);
     const eq = T && !T.to && c !== baseCur() ? `<div class="sub">≈ ${money(opBase(o))}</div>` : '';
-    html += `<div class="row" data-id="${o.id}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${esc(what)}</div><div class="sub">${esc(o.type)} · ${esc(o.account)}${o.comment ? ' · ' + esc(o.comment) : ''}${err ? ' · <span class="neg">⚠ ' + esc(err) + '</span>' : ''}</div></div><div style="text-align:right;white-space:nowrap"><b class="${T && !T.to ? (T.sign > 0 ? 'pos' : 'neg') : ''}">${amt}</b>${eq}</div></div>`;
+    html += `<div class="row" data-id="${o.id}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${esc(what)}</div><div class="sub">${esc(o.refund ? 'Возврат покупки' : o.type)} · ${esc(grp && gByAcc ? grp.map(x => x.account).join(' + ') : o.account)}${o.comment ? ' · ' + esc(o.comment) : ''}${err ? ' · <span class="neg">⚠ ' + esc(err) + '</span>' : ''}</div></div><div style="text-align:right;white-space:nowrap"><b class="${o.refund ? 'pos' : T && !T.to ? (T.sign > 0 ? 'pos' : 'neg') : ''}">${amt}</b>${eq}</div></div>`;
   }
   if (day) html += '</div>';
   $('#view').innerHTML = html;
@@ -991,14 +997,17 @@ function renderHistory() {
   document.querySelectorAll('[data-hf]').forEach(el => el.onchange = () => { f[el.dataset.hf] = el.value; renderHistory(); });
   if ($('#hfFrom')) { $('#hfFrom').onchange = e => { f.from = e.target.value; renderHistory(); }; $('#hfTo').onchange = e => { f.to = e.target.value; renderHistory(); }; }
   if ($('#hfReset')) $('#hfReset').onclick = () => { S.hf = null; render(); };
-  document.querySelectorAll('[data-id]').forEach(r => r.addEventListener('click', () => { const o = S.ops.find(x => x.id === r.dataset.id); S.edit = o.id; S.draft = { ...o }; S.autoHint = ''; setTab('add'); }));
+  document.querySelectorAll('[data-id]').forEach(r => r.addEventListener('click', () => { const o = S.ops.find(x => x.id === r.dataset.id); S.edit = o.id; S.editGroup = o.groupId || null; S.draft = o.groupId ? groupDraft(o.groupId) : { ...o }; S.autoHint = ''; setTab('add'); }));
 }
 
 // ---------- Новая операция / правка ----------
 function newDraft() { const open = openAccs(); return { type: 'Расход', date: today(), account: (open.some(a => a.name === lastAcc.get()) ? lastAcc.get() : (open[0] || S.cfg.accounts[0]).name), cat: '', sub: '', amount: '', amountTo: '', rate: '', person: '', to: '', comment: '' }; }
 function renderAdd() {
   if (!S.draft) S.draft = newDraft();
-  const d = S.draft, T = TYPE[d.type];
+  const d = S.draft;
+  if (d.refund && d.type === 'Расход') { d.type = 'Возврат покупки'; d.amount = String(Math.abs(+d.amount)); delete d.refund; }
+  const T = TYPE[d.type];
+  if (d.type !== 'Расход') delete d.split;
   const cats = T.grp === 'exp' ? S.cfg.exp.map(c => c.cat) : T.grp === 'inc' ? S.cfg.inc.map(c => c.cat) : [];
   const subs = T.grp === 'exp' ? ((S.cfg.exp.find(c => c.cat === d.cat) || {}).subs || []).map(s => s.name) : T.grp === 'inc' ? ((S.cfg.inc.find(c => c.cat === d.cat) || {}).subs || []) : [];
   const freq = {}; live().forEach(o => { if (o.type === d.type && o.cat) freq[o.cat] = (freq[o.cat] || 0) + 1; });
@@ -1021,21 +1030,23 @@ function renderAdd() {
   <label class="f">Где или что <span class="muted">(необязательно — по нему приложение само подберёт категорию)</span></label>
   <input class="in" id="comment" list="cmtList" autocomplete="off" value="${esc(d.comment)}" placeholder="Магнум, кофе, такси…"><datalist id="cmtList">${commentList().map(c => `<option value="${esc(c)}">`).join('')}</datalist>
   ${S.autoHint ? `<div class="muted" style="margin-top:4px">✨ ${esc(S.autoHint)}</div>` : ''}
-  ${cats.length ? `<label class="f">Категория</label><div class="tiles">${cats.map(c => `<div class="tile ${c === d.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</div>`).join('')}</div>` : ''}
-  ${subs.length ? `<label class="f">Подкатегория</label><div class="seg">${subs.map(s => `<button class="chip ${s === d.sub ? 'on' : ''}" data-sub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}
+  ${d.split === 'cat' ? '' : `${cats.length ? `<label class="f">Категория</label><div class="tiles">${cats.map(c => `<div class="tile ${c === d.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</div>`).join('')}</div>` : ''}
+  ${subs.length ? `<label class="f">Подкатегория</label><div class="seg">${subs.map(s => `<button class="chip ${s === d.sub ? 'on' : ''}" data-sub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}`}
+  ${d.type === 'Расход' ? splitBlock(d) : ''}
   ${T.person ? `<label class="f">Человек</label><div class="seg">${S.cfg.people.map(p => `<button class="chip ${p.name === d.person ? 'on' : ''}" data-person="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div>` : ''}
   ${payLinkRow(d)}
   ${debtLinkRow(d)}
-  <div class="grid2"><div><label class="f">${T.to ? 'Со счёта' : 'Счёт'}</label><select class="in" id="account">${accOpts}</select></div>
+  <div class="grid2"><div ${d.split === 'acc' ? 'style="display:none"' : ''}><label class="f">${T.to ? 'Со счёта' : 'Счёт'}</label><select class="in" id="account">${accOpts}</select></div>
     <div><label class="f">Дата</label><input class="in" type="date" id="date" value="${d.date}"></div></div>
   ${T.to ? `<label class="f">На счёт</label><select class="in" id="to"><option value="">—</option>${S.cfg.accounts.filter(a => !a.closed || a.name === d.to).map(a => `<option value="${esc(a.name)}" ${a.name === d.to ? 'selected' : ''}>${esc(a.name)}${accCur(a) !== baseCur() ? ' · ' + accCur(a) : ''}</option>`).join('')}</select>` : ''}
   ${fxRow}${rateRow}
   ${S.edit ? '' : `<label class="f" style="font-size:13px;color:var(--ink)"><input type="checkbox" id="favAdd" ${d.fav ? 'checked' : ''}> ⭐ Добавить в избранное — потом вводится в одно касание</label>`}
   <div class="err" id="err"></div>
   <button class="btn" id="save">${S.edit ? 'Сохранить изменения' : 'Сохранить'}</button>
-  ${S.edit ? '<button class="btn light" id="repeat">↺ Повторить сегодня (новая операция)</button><button class="btn danger" id="del">Удалить операцию</button>' : ''}
+  ${S.edit ? `${S.editGroup ? '' : '<button class="btn light" id="repeat">↺ Повторить сегодня (новая операция)</button>'}<button class="btn danger" id="del">${S.editGroup ? 'Удалить весь чек' : 'Удалить операцию'}</button>` : ''}
   <button class="btn light" id="cancel">Отмена</button>`;
-  const sync = () => { d.amount = $('#amount').value; d.account = $('#account').value; d.date = $('#date').value; d.comment = $('#comment').value; if ($('#to')) d.to = $('#to').value; if ($('#amountTo')) d.amountTo = $('#amountTo').value; if ($('#rate')) d.rate = $('#rate').value; };
+  const sync = () => { d.amount = $('#amount').value; d.account = $('#account').value; d.date = $('#date').value; d.comment = $('#comment').value; if ($('#to')) d.to = $('#to').value; if ($('#amountTo')) d.amountTo = $('#amountTo').value; if ($('#rate')) d.rate = $('#rate').value; syncSplit(d); };
+  bindSplit(d, sync);
   // Смена счёта меняет валюту → перерисовать (значок, курс, поле «получила»)
   $('#account').onchange = () => { sync(); d.rate = ''; renderAdd(); };
   if ($('#to')) $('#to').onchange = () => { sync(); renderAdd(); };
@@ -1054,11 +1065,18 @@ function renderAdd() {
   document.querySelectorAll('[data-person]').forEach(b => b.onclick = () => { sync(); d.person = b.dataset.person; if (d.debtId) { const x = debts().find(y => y.id === d.debtId); if (x && x.person && x.person !== d.person) delete d.debtId; } renderAdd(); });
   document.querySelectorAll('[data-debtlink]').forEach(b => b.onclick = () => { sync(); d.debtId = b.dataset.debtlink; const x = debts().find(y => y.id === d.debtId); if (x && x.person) d.person = x.person; renderAdd(); });
   document.querySelectorAll('[data-paylink]').forEach(b => b.onclick = () => { sync(); d.payId = b.dataset.paylink; renderAdd(); });
-  $('#cancel').onclick = () => { const back = S.edit ? 'history' : (S.backTab || 'overview'); S.draft = null; S.edit = null; S.autoHint = ''; S.backTab = null; setTab(back); };
+  $('#cancel').onclick = () => { const back = S.edit ? 'history' : (S.backTab || 'overview'); S.draft = null; S.edit = null; S.editGroup = null; S.autoHint = ''; S.backTab = null; setTab(back); };
   $('#save').onclick = async () => {
+    if (S.saving) return;                       // защита от двойного нажатия
+    S.saving = true; $('#save').disabled = true;
+    try { await saveOp(); } finally { S.saving = false; const b = $('#save'); if (b) b.disabled = false; }
+  };
+  const saveOp = async () => {
     sync();
     const T2 = TYPE[d.type];
-    const op = { ...d, amount: num(d.amount) }; const wantFav = !S.edit && d.fav; delete op.fav;
+    if (d.split) return saveSplit(d);
+    const op = { ...d, amount: num(d.amount) }; const wantFav = !S.edit && d.fav; delete op.fav; delete op.split; delete op.parts; delete op.pays;
+    if (T2.virt) { op.type = 'Расход'; op.refund = true; }
     op.comment = (op.comment || '').trim();
     if (!T2.grp) { op.cat = ''; op.sub = ''; } if (!T2.person) op.person = ''; if (!T2.to) op.to = '';
     op.amountTo = T2.fx ? num(d.amountTo) : 0;
@@ -1066,18 +1084,24 @@ function renderAdd() {
     const c0 = curOf(op.account);
     if (!T2.to && c0 !== baseCur()) { const rv = parseFloat(String(d.rate).replace(/\s/g, '').replace(',', '.')); if (!(rv > 0)) { $('#err').textContent = '⚠ Укажи курс (нет интернета — впиши вручную)'; return; } op.rate = rv; }
     else op.rate = 0;
+    if (op.refund) op.amount = -Math.abs(op.amount);
     const err = validate(op); if (err) { $('#err').textContent = '⚠ ' + err; return; }
     const rule = depositRuleWarn(op); if (rule && !confirm(rule + '\n\nВсё равно сохранить?')) return;
     const now = Date.now();
+    // такая же операция уже сохранена секунду назад (двойное нажатие, медленный телефон) — второй раз не записываем
+    if (!S.edit && live().some(o => o.type === op.type && o.amount === op.amount && o.date === op.date && o.account === op.account && (o.cat || '') === (op.cat || '') && (o.comment || '') === (op.comment || '') && now - (o.createdAt || 0) < 8000)) { toast('Эта операция уже сохранена'); S.draft = null; setTab(S.backTab || 'overview'); return; }
     // Новый заём без выбранного долга — долг заводится сам (чтобы он сразу был виден в «Капитал»)
     if (!S.edit && (op.type === 'Заём выдан' || op.type === 'Заём получен') && !op.debtId) {
       const lentKind = op.type === 'Заём выдан', id = uid().slice(0, 8);
       S.cfg.debts = [...(S.cfg.debts || []), { id, kind: lentKind ? 'lent' : 'loan', name: (lentKind ? 'Должен(на) мне: ' : 'Я должна: ') + op.person + ' (' + op.date.split('-').reverse().join('.') + ')', person: op.person, balance: 0, balanceDate: op.date, balanceSetAt: now - 1, monthly: 0, day: null, rate: 0, account: op.account }];
-      op.debtId = id; await saveCfg();
+      op.debtId = id; op._newDebt = id;
     }
     if (S.edit) { Object.assign(op, { id: S.edit, updatedAt: now, device: DEVICE }); const i = S.ops.findIndex(x => x.id === S.edit); op.createdAt = S.ops[i].createdAt; S.ops[i] = op; }
     else { Object.assign(op, { id: uid(), createdAt: now, updatedAt: now, device: DEVICE, deleted: false }); S.ops.push(op); }
-    await DB.put(op);
+    const newDebt = op._newDebt; delete op._newDebt;
+    try { await DB.put(op); }
+    catch (e) { if (newDebt) S.cfg.debts = S.cfg.debts.filter(x => x.id !== newDebt); if (!S.edit) S.ops.pop(); $('#err').textContent = '⚠ Не удалось сохранить: ' + e.message; return; }
+    if (newDebt) await saveCfg();
     if (wantFav) { const f = { id: uid().slice(0, 8), type: op.type, cat: op.cat, sub: op.sub, person: op.person, account: op.account, to: op.to, comment: op.comment, amount: op.amount };
       if (!(S.cfg.favs || []).some(x => quickKey(x) === quickKey(f))) { S.cfg.favs = [...(S.cfg.favs || []), f]; await saveCfg(); } }
     S.autoHint = '';
@@ -1090,18 +1114,83 @@ function renderAdd() {
     const back = S.backTab; S.backTab = null; setTab(wasEdit ? 'history' : (back || 'overview'));
   };
   if ($('#del')) $('#del').onclick = async () => {
-    if (!confirm('Удалить эту операцию? Её можно будет восстановить только из резервной копии.')) return;
-    const i = S.ops.findIndex(x => x.id === S.edit); S.ops[i] = { ...S.ops[i], deleted: true, updatedAt: Date.now(), device: DEVICE }; await DB.put(S.ops[i]); Sync.soon();
-    toast('Операция удалена'); S.draft = null; S.edit = null; setTab('history');
+    if (!confirm(S.editGroup ? 'Удалить весь чек (все его части)? Восстановить можно только из резервной копии.' : 'Удалить эту операцию? Её можно будет восстановить только из резервной копии.')) return;
+    const ids = S.editGroup ? live().filter(o => o.groupId === S.editGroup).map(o => o.id) : [S.edit];
+    await softDelete(ids); Sync.soon();
+    toast(S.editGroup ? 'Чек удалён' : 'Операция удалена'); S.draft = null; S.edit = null; S.editGroup = null; setTab('history');
   };
   if (!S.edit) setTimeout(() => $('#amount').focus(), 50);
+}
+// ---------- Один чек: несколько категорий или несколько счетов ----------
+// Чек сохраняется как несколько обычных операций с общим groupId: каждая часть идёт в свою категорию/карман/счёт,
+// а в «Истории» и при правке чек выглядит одной записью.
+async function softDelete(ids) { const now = Date.now(); for (const id of ids) { const i = S.ops.findIndex(x => x.id === id); if (i < 0) continue; S.ops[i] = { ...S.ops[i], deleted: true, updatedAt: now, device: DEVICE }; await DB.put(S.ops[i]); } }
+function splitBlock(d) {
+  if (!d.split) return `<div class="seg" style="margin-top:8px"><button class="chip" id="splitCat">✂ Разделить чек по категориям</button><button class="chip" id="splitAcc">💳 Оплата с нескольких счетов</button></div>`;
+  const total = num(d.amount), rows = d.split === 'cat' ? (d.parts || []) : (d.pays || []), used = r2(rows.reduce((a, r) => a + num(r.amount), 0)), left = r2(total - used);
+  const catOpt = sel => S.cfg.exp.map(c => `<option ${c.cat === sel ? 'selected' : ''}>${esc(c.cat)}</option>`).join('');
+  const subOpt = (cat, sel) => ((S.cfg.exp.find(c => c.cat === cat) || {}).subs || []).map(s => `<option ${s.name === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+  const accOpt = sel => openAccs().filter(a => accCur(a) === baseCur()).map(a => `<option ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
+  return `<div class="card splitbox"><div class="mrow"><b>${d.split === 'cat' ? '✂ Чек по категориям' : '💳 Оплата с нескольких счетов'}</b><button class="mini-btn" id="splitOff">✕ отменить</button></div>
+    ${rows.map((r, i) => d.split === 'cat'
+      ? `<div class="sprow"><select class="in" data-spcat="${i}"><option value="">категория</option>${catOpt(r.cat)}</select><select class="in" data-spsub="${i}"><option value="">подкатегория</option>${subOpt(r.cat, r.sub)}</select><input class="in" inputmode="decimal" data-spamt="${i}" value="${esc(r.amount)}" placeholder="сумма"><button class="mini-btn" data-spdel="${i}">✕</button></div>`
+      : `<div class="sprow acc"><select class="in" data-spacc="${i}"><option value="">счёт</option>${accOpt(r.account)}</select><input class="in" inputmode="decimal" data-spamt="${i}" value="${esc(r.amount)}" placeholder="сумма"><button class="mini-btn" data-spdel="${i}">✕</button></div>`).join('')}
+    <div class="mrow"><button class="mini-btn" id="spAdd">+ ещё ${d.split === 'cat' ? 'строка' : 'счёт'}</button><span class="${left ? 'neg' : 'pos'}" id="spLeft">${left ? (left > 0 ? 'Осталось распределить: ' : 'Больше суммы чека на ') + money(Math.abs(left)) : '✓ Сходится с суммой чека'}</span></div>
+    ${d.split === 'acc' ? '<div class="muted">Только счета в основной валюте.</div>' : ''}</div>`;
+}
+function syncSplit(d) {
+  if (!d.split) return;
+  const rows = d.split === 'cat' ? d.parts : d.pays;
+  document.querySelectorAll('[data-spamt]').forEach(el => { rows[+el.dataset.spamt].amount = el.value; });
+  document.querySelectorAll('[data-spcat]').forEach(el => { rows[+el.dataset.spcat].cat = el.value; });
+  document.querySelectorAll('[data-spsub]').forEach(el => { rows[+el.dataset.spsub].sub = el.value; });
+  document.querySelectorAll('[data-spacc]').forEach(el => { rows[+el.dataset.spacc].account = el.value; });
+}
+function bindSplit(d, sync) {
+  const re = () => { sync(); renderAdd(); };
+  if ($('#splitCat')) $('#splitCat').onclick = () => { sync(); d.split = 'cat'; d.parts = [{ cat: d.cat, sub: d.sub, amount: d.amount }, { cat: '', sub: '', amount: '' }]; renderAdd(); };
+  if ($('#splitAcc')) $('#splitAcc').onclick = () => { sync(); d.split = 'acc'; d.pays = [{ account: d.account, amount: d.amount }, { account: '', amount: '' }]; renderAdd(); };
+  if ($('#splitOff')) $('#splitOff').onclick = () => { sync(); const first = d.split === 'cat' ? (d.parts || [])[0] : null; if (first && first.cat) { d.cat = first.cat; d.sub = first.sub; } delete d.split; renderAdd(); };
+  if ($('#spAdd')) $('#spAdd').onclick = () => { sync(); (d.split === 'cat' ? d.parts : d.pays).push(d.split === 'cat' ? { cat: '', sub: '', amount: '' } : { account: '', amount: '' }); renderAdd(); };
+  document.querySelectorAll('[data-spdel]').forEach(b => b.onclick = () => { sync(); (d.split === 'cat' ? d.parts : d.pays).splice(+b.dataset.spdel, 1); renderAdd(); });
+  document.querySelectorAll('[data-spcat]').forEach(el => el.onchange = () => { sync(); d.parts[+el.dataset.spcat].sub = ''; renderAdd(); });
+  document.querySelectorAll('[data-spamt]').forEach(el => el.oninput = () => { sync(); const rows = d.split === 'cat' ? d.parts : d.pays, left = r2(num(d.amount) - rows.reduce((a, r) => a + num(r.amount), 0)), o = $('#spLeft'); if (o) { o.className = left ? 'neg' : 'pos'; o.textContent = left ? (left > 0 ? 'Осталось распределить: ' : 'Больше суммы чека на ') + money(Math.abs(left)) : '✓ Сходится с суммой чека'; } });
+  if ($('#amount') && d.split) $('#amount').addEventListener('input', () => { const e = document.querySelector('[data-spamt]'); if (e) e.dispatchEvent(new Event('input')); });
+  void re;
+}
+async function saveSplit(d) {
+  const total = num(d.amount), comment = (d.comment || '').trim();
+  const rows = (d.split === 'cat' ? d.parts : d.pays).filter(r => num(r.amount) > 0);
+  if (rows.length < 2) { $('#err').textContent = '⚠ Нужно хотя бы 2 части — или отмени разделение'; return; }
+  if (r2(rows.reduce((a, r) => a + num(r.amount), 0)) !== r2(total)) { $('#err').textContent = '⚠ Сумма частей должна точно равняться сумме чека'; return; }
+  const gid = S.editGroup || uid().slice(0, 12), now = Date.now();
+  const ops = rows.map((r, i) => ({ id: uid(), type: 'Расход', date: d.date, amount: num(r.amount), comment, person: '', to: '', amountTo: 0, rate: 0, payId: '',
+    account: d.split === 'acc' ? r.account : d.account, cat: d.split === 'cat' ? r.cat : d.cat, sub: d.split === 'cat' ? r.sub : d.sub,
+    groupId: gid, part: i + 1, createdAt: now + i, updatedAt: now + i, device: DEVICE, deleted: false }));
+  for (const o of ops) { const e = validate(o); if (e) { $('#err').textContent = `⚠ Часть ${o.part}: ${e}`; return; } }
+  if (d.split === 'acc' && new Set(ops.map(o => o.account)).size !== ops.length) { $('#err').textContent = '⚠ Счета не должны повторяться'; return; }
+  const old = S.editGroup ? live().filter(o => o.groupId === S.editGroup).map(o => o.id) : S.edit ? [S.edit] : [];
+  for (const o of ops) { S.ops.push(o); await DB.put(o); }
+  await softDelete(old);
+  lastAcc.set(d.account); Sync.soon(); S.month = mkey(d.date);
+  toast(`🧾 Чек ${money(total)} сохранён: ${ops.length} части`);
+  const wasEdit = !!S.edit; S.draft = null; S.edit = null; S.editGroup = null; S.autoHint = '';
+  const back = S.backTab; S.backTab = null; setTab(wasEdit ? 'history' : (back || 'overview'));
+}
+// черновик для правки чека из нескольких частей
+function groupDraft(gid) {
+  const ops = live().filter(o => o.groupId === gid).sort((a, b) => (a.part || 0) - (b.part || 0)), f = ops[0];
+  const byAcc = new Set(ops.map(o => o.account)).size > 1;
+  return { ...newDraft(), type: 'Расход', date: f.date, comment: f.comment || '', account: f.account, cat: byAcc ? f.cat : '', sub: byAcc ? f.sub : '',
+    amount: String(r2(ops.reduce((a, o) => a + o.amount, 0))), split: byAcc ? 'acc' : 'cat',
+    parts: byAcc ? undefined : ops.map(o => ({ cat: o.cat, sub: o.sub, amount: String(o.amount) })), pays: byAcc ? ops.map(o => ({ account: o.account, amount: String(o.amount) })) : undefined };
 }
 // ---------- Быстрый ввод: избранное, недавние, категория по «где/что» ----------
 const quickKey = o => [o.type, o.cat || '', o.sub || '', o.person || '', (o.comment || '').trim().toLowerCase()].join('|');
 const qLabel = o => (o.comment && o.comment.trim()) || o.sub || o.person || o.type;
 function quickRow() {
   const favs = S.cfg.favs || [], fk = new Set(favs.map(quickKey)), seen = new Set(), rec = [];
-  for (const o of live().filter(o => !isPocketOp(o) && ['Расход', 'Доход', 'Помощь'].includes(o.type) && !validate(o)).sort((a, b) => b.createdAt - a.createdAt)) {
+  for (const o of live().filter(o => !isPocketOp(o) && !o.refund && !o.groupId && ['Расход', 'Доход', 'Помощь'].includes(o.type) && !validate(o)).sort((a, b) => b.createdAt - a.createdAt)) {
     const k = quickKey(o); if (fk.has(k) || seen.has(k)) continue; seen.add(k); rec.push(o); if (rec.length >= 4) break;
   }
   if (!favs.length && !rec.length) return '';
@@ -1144,6 +1233,7 @@ function payLinkRow(d) {
 function afterSaveText(o) {
   const T = TYPE[o.type], b = balances(), c = curOf(o.account);
   const bal = fmt(b[o.account], c);
+  if (o.refund) return `↩ Возврат +${fmt(-o.amount, c)} · ${o.cat}: расход уменьшен · ${o.account}: ${bal}`;
   if (o.type === 'Расход') {
     const m = mkey(o.date), cc = budget(m).cats.find(x => x.cat === o.cat);
     const tail = cc && cc.plan ? (cc.plan - cc.fact >= 0 ? `${o.cat}: осталось ${money(cc.plan - cc.fact)} из ${money(cc.plan)}` : `${o.cat}: перерасход ${money(cc.fact - cc.plan)}`) : `${o.cat}: без плана`;
@@ -1513,6 +1603,7 @@ function renderMore() {
     <div style="margin-top:6px;font-size:13px">${syncInfo()}</div>
     <button class="btn small" id="syncNow">${Sync.enabled() ? '☁ Синхронизировать сейчас' : '☁ Подключить Google Диск'}</button>
     ${Sync.enabled() ? '<button class="btn small light" id="syncOff">Отключить на этом устройстве</button>' : ''}
+    <button class="btn small" id="openImport">📥 Импорт выписки банка (PDF)</button>
     <button class="btn small" id="openReport">📄 Отчёт за месяц (PDF / Excel)</button>
     <button class="btn small" id="exportCsv">Выгрузить операции (Excel / CSV)</button>
     <button class="btn small light" id="backup">Резервная копия (файл)</button>
@@ -1651,6 +1742,7 @@ function renderMore() {
   if ($('#syncOff')) $('#syncOff').onclick = () => { if (!confirm('Отключить синхронизацию на этом устройстве? Данные останутся и здесь, и в Google Диске.')) return; Sync.off(); renderMore(); };
   $('#exportCsv').onclick = exportCsv;
   $('#openReport').onclick = () => setTab('report');
+  $('#openImport').onclick = () => { S.imp = null; setTab('import'); };
   document.querySelectorAll('[data-delfav]').forEach(b => b.onclick = async () => { const f = S.cfg.favs[+b.dataset.delfav]; if (!confirm(`Убрать «${qLabel(f)}» из избранного?`)) return; S.cfg.favs.splice(+b.dataset.delfav, 1); await saveCfg(); renderMore(); });
   if ($('#pinSet')) $('#pinSet').onclick = () => Lock.setup().then(renderMore);
   if ($('#pinChange')) $('#pinChange').onclick = async () => { if (await Lock.askCurrent()) Lock.setup().then(renderMore); };
