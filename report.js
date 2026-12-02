@@ -29,7 +29,12 @@ function renderReport() {
     <h2>Итоги месяца</h2>
     <div class="card"><table class="t tsm"><tr><th></th><th>${mShort(R.M, true)}</th><th>${mShort(mshift(R.M, -1), true)}</th><th>Изменение</th></tr>
       ${row('Доходы (свои)', s.inc, pv.inc, true)}${row('Помощь', s.help, pv.help, true)}${row('Расходы', s.exp, pv.exp, false)}${row('Сальдо', s.saldo, pv.saldo, true)}
-      <tr><td>Отложено от поступлений</td><td>${pct(s.rate)}</td><td>${pct(pv.rate)}</td><td></td></tr></table></div>
+      <tr><td>Отложено от поступлений</td><td>${pct(s.rate)}</td><td>${pct(pv.rate)}</td><td></td></tr>
+      ${s.loanIn + s.back + s.loanOut + s.repay || pv.loanIn + pv.back + pv.loanOut + pv.repay ? `<tr><td colspan="4" class="sub">Займы и возвраты — не доход и не расход:</td></tr>
+      <tr><td>Мне вернули долг</td><td>${money(s.back)}</td><td>${money(pv.back)}</td><td></td></tr>
+      <tr><td>Заём получила</td><td>${money(s.loanIn)}</td><td>${money(pv.loanIn)}</td><td></td></tr>
+      <tr><td>Дала в долг</td><td>${money(s.loanOut)}</td><td>${money(pv.loanOut)}</td><td></td></tr>
+      <tr><td>Вернула свой долг</td><td>${money(s.repay)}</td><td>${money(pv.repay)}</td><td></td></tr>` : ''}</table></div>
     <h2>Бюджет по категориям</h2>
     <div class="card"><table class="t tsm"><tr><th>Категория</th><th>План</th><th>Факт</th><th>Остаток</th></tr>
       ${cats.map(c => `<tr><td>${esc(c.cat)}</td><td>${money(c.plan)}</td><td>${money(c.fact)}</td><td class="${c.diff < 0 ? 'neg' : ''}">${money(c.diff)}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Нет плана и расходов</td></tr>'}
@@ -54,7 +59,8 @@ function reportXlsx(R) {
   const sum = [[B(`Финансовый отчёт · ${mlabel(R.M)}`)], [`Период ${dRu2(R.from)} — ${dRu2(R.to)}, составлен ${dRu2(today())}`], [],
     [B('Итоги'), B(mlabel(R.M)), B(mlabel(mshift(R.M, -1))), B('Изменение')],
     ...[['Доходы (свои)', s.inc, pv.inc], ['Помощь', s.help, pv.help], ['Расходы', s.exp, pv.exp], ['Сальдо (пришло − потрачено)', s.saldo, pv.saldo]].map(([l, a, b]) => [l, n(a), n(b), n(a - b)]),
-    ['Отложено от поступлений, %', s.rate === null ? '' : Math.round(s.rate * 100), pv.rate === null ? '' : Math.round(pv.rate * 100)], [],
+    ['Отложено от поступлений, %', s.rate === null ? '' : Math.round(s.rate * 100), pv.rate === null ? '' : Math.round(pv.rate * 100)],
+    ...[['Мне вернули долг', s.back, pv.back], ['Заём получила', s.loanIn, pv.loanIn], ['Дала в долг', s.loanOut, pv.loanOut], ['Вернула свой долг', s.repay, pv.repay]].filter(([, a, b]) => a || b).map(([l, a, b]) => [l, n(a), n(b), n(a - b)]), [],
     [B('Категория'), B('План'), B('Факт'), B('Остаток')],
     ...R.b.cats.filter(c => c.plan || c.fact).sort((x, y) => y.fact - x.fact).map(c => [c.cat, n(c.plan), n(c.fact), n(c.diff)]),
     [B('Итого'), B(n(R.b.plan)), B(n(R.b.fact)), B(n(R.b.diff))], [],

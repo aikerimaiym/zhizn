@@ -574,7 +574,10 @@ function debtOpMatch(d, o) {
   if (!d.person || o.person !== d.person) return false;
   return debts().filter(x => x.person === d.person && isLent(x) === isLent(d)).length === 1;
 }
-function debtBalance(d, upto) {
+function debtBalance(d, upto) { return r2(Math.max(0, debtRaw(d, upto))); }
+// Переплата: вернули больше, чем были должны (или я вернула больше своего долга)
+const debtOver = d => r2(Math.max(0, -debtRaw(d)));
+function debtRaw(d, upto) {
   let b = +d.balance || 0;
   for (const o of live()) {
     if (isPocketOp(o) || validate(o) || !debtOpMatch(d, o)) continue;
@@ -584,8 +587,10 @@ function debtBalance(d, upto) {
     if (!isLent(d)) { if (o.type === 'Я вернула долг') b -= v; else if (o.type === 'Заём получен') b += v; }
     else { if (o.type === 'Мне вернули долг') b -= v; else if (o.type === 'Заём выдан') b += v; }
   }
-  return r2(Math.max(0, b));
+  return r2(b);
 }
+// Последняя операция возврата по долгу (её и делим, если вернули больше)
+function lastReturnOp(d) { const t = isLent(d) ? 'Мне вернули долг' : 'Я вернула долг'; return live().filter(o => o.type === t && !validate(o) && debtOpMatch(d, o)).sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt))[0]; }
 function debtInfo(d) {
   const rest = debtBalance(d), m = +d.monthly || 0;
   const months = m > 0 ? Math.ceil(rest / m) : 0;
@@ -686,6 +691,26 @@ function renderCapital() {
   if ($('#dCancel')) $('#dCancel').onclick = () => { S.debtEdit = null; renderCapital(); };
   if ($('#dDel')) $('#dDel').onclick = async () => { if (!confirm('Убрать «' + ed.name + '» в архив? Операции останутся.')) return; S.cfg.debts = S.cfg.debts.map(d => d.id === ed.id ? { ...d, archived: true } : d); S.debtEdit = null; await saveCfg(); renderCapital(); };
   document.querySelectorAll('[data-dedit]').forEach(b => b.onclick = () => { S.debtEdit = b.dataset.dedit; renderCapital(); setTimeout(() => $('#dName').scrollIntoView({ block: 'center' }), 50); });
+  document.querySelectorAll('[data-dover]').forEach(b => b.onclick = async () => {
+    const [id, how] = b.dataset.dover.split('|'), d = debts().find(x => x.id === id), extra = debtOver(d), last = lastReturnOp(d);
+    if (!d || !extra || !last) return;
+    if (last.amount - extra <= 0) { toast('Не нашла, какую операцию разделить — поправь вручную в «Истории»'); return; }
+    const label = { help: 'Помощь (подарок)', owe: 'Заём получен — теперь ты должна', gift: 'Подарок (расход «Подарки и праздники»)', lend: 'Заём выдан — теперь должны тебе' }[how];
+    if (!confirm(`Разделить «${last.type}» на ${money(last.amount)} от ${dRu(last.date)}:\n• ${money(last.amount - extra)} — возврат долга\n• ${money(extra)} — ${label}?`)) return;
+    const now = Date.now();
+    const i = S.ops.findIndex(x => x.id === last.id); S.ops[i] = { ...last, amount: r2(last.amount - extra), updatedAt: now, device: DEVICE }; await DB.put(S.ops[i]);
+    const base = { id: uid(), date: last.date, account: last.account, amount: extra, person: last.person || d.person || '', to: '', comment: 'сверх возврата долга', rate: last.rate || 0, amountTo: 0, cat: '', sub: '', createdAt: now, updatedAt: now, device: DEVICE, deleted: false };
+    let op;
+    if (how === 'help') op = { ...base, type: 'Помощь' };
+    else if (how === 'gift') op = { ...base, type: 'Расход', person: '', cat: 'Подарки и праздники', sub: 'Подарки друзьям' };
+    else {
+      const lentKind = how === 'lend', nid = uid().slice(0, 8);
+      S.cfg.debts = [...(S.cfg.debts || []), { id: nid, kind: lentKind ? 'lent' : 'loan', name: (lentKind ? 'Должен(на) мне: ' : 'Я должна: ') + (base.person || '—') + ' (' + dRu(last.date) + ')', person: base.person, balance: 0, balanceDate: last.date, balanceSetAt: now - 1, monthly: 0, day: null, rate: 0, account: last.account }];
+      op = { ...base, type: lentKind ? 'Заём выдан' : 'Заём получен', debtId: nid }; await saveCfg();
+    }
+    if (validate(op)) { toast('⚠ ' + validate(op) + ' — поправь вручную'); return; }
+    S.ops.push(op); await DB.put(op); Sync.soon(); toast('Разделено ✓'); renderCapital();
+  });
   document.querySelectorAll('[data-dpay]').forEach(b => b.onclick = () => {
     const d = debts().find(x => x.id === b.dataset.dpay), i = debtInfo(d);
     S.edit = null; S.draft = { ...newDraft(), type: isLent(d) ? 'Мне вернули долг' : 'Я вернула долг', amount: String(isLent(d) ? i.rest : Math.min(+d.monthly || i.rest, i.rest)), account: d.account || newDraft().account, person: d.person || '', debtId: d.id, payId: isLent(d) ? '' : 'debt:' + d.id };
@@ -709,6 +734,9 @@ function debtCard(i) {
   return `<div class="card" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${DEBT_KINDS[d.kind].split(' ')[0]} ${esc(d.name)}</b><b class="${lent ? 'pos' : 'neg'}">${money(i.rest)}</b></div>
     <div class="bar"><i style="width:${paid * 100}%;background:var(--greenInk)"></i></div>
     <div class="sub" style="margin-top:4px">${i.done ? (lent ? '🎉 вернули полностью' : '🎉 погашен') : info}</div>
+    ${debtOver(d) > 0 ? `<div class="warn" style="margin-top:6px">${lent ? `Вернули на <b>${money(debtOver(d))}</b> больше, чем были должны.` : `Ты вернула на <b>${money(debtOver(d))}</b> больше своего долга.`} Что это за деньги?
+      <div>${lent ? `<button class="btn small" data-dover="${d.id}|help" style="margin:6px 4px 0 0">🎁 Подарок / помощь</button><button class="btn small light" data-dover="${d.id}|owe" style="margin:6px 0 0">Теперь я должна вернуть</button>`
+        : `<button class="btn small" data-dover="${d.id}|gift" style="margin:6px 4px 0 0">Это мой подарок (расход)</button><button class="btn small light" data-dover="${d.id}|lend" style="margin:6px 0 0">Теперь должны мне</button>`}</div></div>` : ''}
     <div>${i.done ? '' : `<button class="btn small" data-dpay="${d.id}">${lent ? 'Мне вернули' : 'Внести платёж'}</button>`}<button class="btn small light" data-dedit="${d.id}">✎</button></div></div>`;
 }
 // Выбор долга в форме операции (для займов и возвратов)
@@ -730,8 +758,8 @@ function goTo(key) {
   const [k, arg] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)];
   let sel = null;
   if (k === 'hist') setTab('history');
-  else if (['plan', 'pockets', 'pay', 'goals', 'dist', 'pocket'].includes(k)) {
-    S.btab = { plan: 'plan', pay: 'pay', goals: 'goals' }[k] || 'pockets'; S.dist = k === 'dist'; setTab('budget');
+  else if (['plan', 'pockets', 'pay', 'goals', 'dist', 'pocket', 'cap'].includes(k)) {
+    S.btab = { plan: 'plan', pay: 'pay', goals: 'goals', cap: 'capital' }[k] || 'pockets'; S.dist = k === 'dist'; setTab('budget');
     if (k === 'pocket') sel = `[data-pocketrow="${CSS.escape(arg)}"]`;
   } else {
     setTab('more');
@@ -798,6 +826,7 @@ function renderOverview() {
   if (buf && bufT > 0 && buf.bal < bufT * 0.3) warns.push(buf.bal <= 0
     ? ['info', `ℹ Буфер пуст: нужно ${money(bufT)} (10% плана) — пополни при следующем поступлении`, 'pockets']
     : ['warn', `⚠ Буфер почти израсходован: осталось ${money(buf.bal)} из ${money(bufT)}`, 'pockets']);
+  debts().filter(d => debtOver(d) > 0).forEach(d => warns.push(['warn', `⚠ ${isLent(d) ? (d.person || d.name) + ' вернул(а)' : 'Ты вернула'} на ${money(debtOver(d))} больше долга — отметь, что это за деньги`, 'cap']));
   negPockets.forEach(p => warns.push(['warn', `⚠ Карман «${p.name}» в минусе на ${money(-p.bal)} — не хватило свободных денег, покрой его из других карманов`, 'pocket:' + p.name]));
   if (ps.free > 0 && ps.inPockets === 0 && live().length) warns.push(['info', `ℹ ${money(ps.free)} без назначения — разложи по карманам: «Бюджет → Карманы»`, 'dist']);
   if (missing.length) warns.push(['warn', `⚠ Нет курса для: ${missing.join(', ')} — эти счета не вошли в итоги. Обнови курсы: «Ещё → Валюты и курсы»`, 'cur']);
