@@ -176,6 +176,17 @@ function balances(uptoMonth) {
   }
   return b;   // остатки в валюте каждого счёта
 }
+// Остаток счёта после каждой операции: те же правила, что в balances(), по дате и времени ввода
+function runningBalances() {
+  const b = Object.fromEntries(S.cfg.accounts.map(a => [a.name, +a.start || 0])), after = {};
+  const list = live().filter(o => !isPocketOp(o) && !validate(o)).sort((a, x) => (a.date + a.createdAt).localeCompare(x.date + x.createdAt));
+  for (const o of list) {
+    const T = TYPE[o.type], rec = after[o.id] = {};
+    if (b[o.account] !== undefined) rec[o.account] = b[o.account] = r2(b[o.account] + T.sign * o.amount);
+    if (T.to && b[o.to] !== undefined) rec[o.to] = b[o.to] = r2(b[o.to] + (T.fx ? o.amountTo : o.amount));
+  }
+  return after;   // { id операции: { счёт: остаток после } }
+}
 // Итоги по всем счетам в основной валюте: всего, накопления (включая металлы), свободно
 function totals(b) {
   let total = 0, sav = 0, missing = [];
@@ -1001,6 +1012,7 @@ function renderHistory() {
     ${nF ? '<button class="btn small light" id="hfReset" style="margin-bottom:8px">Сбросить фильтры</button>' : '<div style="height:8px"></div>'}
   </details>
   <div class="hsum">Найдено: <b>${list.length}</b> · пришло <b class="pos">+${money(inS)}</b> · ушло <b class="neg">−${money(outS)}</b><div class="sub">без переводов между своими счетами и ошибочных операций</div></div>`;
+  const after = runningBalances();
   let day = '';
   if (!list.length) html += `<div class="card"><div class="row muted">${nF || q ? 'Ничего не найдено — поменяй фильтры или поиск.' : 'В этом месяце операций нет. Нажми «+».'}</div></div>`;
   const seenG = new Set();
@@ -1016,7 +1028,12 @@ function renderHistory() {
     const c = curOf(o.account), gsum = grp ? r2(grp.reduce((a, x) => a + x.amount, 0)) : o.amount;
     const amt = T && T.fx ? `−${fmt(o.amount, c)}<br>+${fmt(o.amountTo, curOf(o.to))}` : o.refund ? '+' + fmt(-o.amount, c) : sign + fmt(gsum, c);
     const eq = T && !T.to && c !== baseCur() ? `<div class="sub">≈ ${money(opBase(o))}</div>` : '';
-    html += `<div class="row" data-id="${o.id}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${esc(what)}</div><div class="sub">${esc(o.refund ? 'Возврат покупки' : o.type)} · ${esc(grp && gByAcc ? grp.map(x => x.account).join(' + ') : o.account)}${o.comment ? ' · ' + esc(o.comment) : ''}${err ? ' · <span class="neg">⚠ ' + esc(err) + '</span>' : ''}</div></div><div style="text-align:right;white-space:nowrap"><b class="${o.refund ? 'pos' : T && !T.to ? (T.sign > 0 ? 'pos' : 'neg') : ''}">${amt}</b>${eq}</div></div>`;
+    // остаток после операции; у чека — после последней его части, по каждому счёту
+    const rest = {};
+    for (const x of (grp || [o]).slice().sort((a, y) => String(a.createdAt).localeCompare(String(y.createdAt)))) Object.assign(rest, after[x.id]);
+    const restKeys = Object.keys(rest);
+    const restHtml = restKeys.map(n => `<div class="sub">остаток${restKeys.length > 1 ? ' ' + esc(n) : ''}: ${fmt(rest[n], curOf(n))}</div>`).join('');
+    html += `<div class="row" data-id="${o.id}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${esc(what)}</div><div class="sub">${esc(o.refund ? 'Возврат покупки' : o.type)} · ${esc(grp && gByAcc ? grp.map(x => x.account).join(' + ') : o.account)}${o.comment ? ' · ' + esc(o.comment) : ''}${err ? ' · <span class="neg">⚠ ' + esc(err) + '</span>' : ''}</div></div><div style="text-align:right;white-space:nowrap"><b class="${o.refund ? 'pos' : T && !T.to ? (T.sign > 0 ? 'pos' : 'neg') : ''}">${amt}</b>${eq}${restHtml}</div></div>`;
   }
   if (day) html += '</div>';
   $('#view').innerHTML = html;
