@@ -1053,6 +1053,8 @@ function renderAdd() {
   const d = S.draft;
   if (d.refund && d.type === 'Расход') { d.type = 'Возврат покупки'; d.amount = String(Math.abs(+d.amount)); delete d.refund; }
   const T = TYPE[d.type];
+  // форма открывается впервые или только перерисовывается (выбрали категорию, человека, счёт)
+  const fresh = !$('#amount');
   if (d.type !== 'Расход') delete d.split;
   const cats = T.grp === 'exp' ? S.cfg.exp.map(c => c.cat) : T.grp === 'inc' ? S.cfg.inc.map(c => c.cat) : [];
   const subs = T.grp === 'exp' ? ((S.cfg.exp.find(c => c.cat === d.cat) || {}).subs || []).map(s => s.name) : T.grp === 'inc' ? ((S.cfg.inc.find(c => c.cat === d.cat) || {}).subs || []) : [];
@@ -1165,7 +1167,8 @@ function renderAdd() {
     await softDelete(ids); Sync.soon();
     toast(S.editGroup ? 'Чек удалён' : 'Операция удалена'); S.draft = null; S.edit = null; S.editGroup = null; setTab('history');
   };
-  if (!S.edit) setTimeout(() => $('#amount').focus(), 50);
+  // клавиатура — только при открытии пустой формы, иначе она выскакивала после каждого выбора
+  if (!S.edit && fresh && !d.amount) setTimeout(() => $('#amount') && $('#amount').focus(), 50);
 }
 // ---------- Один чек: несколько категорий или несколько счетов ----------
 // Чек сохраняется как несколько обычных операций с общим groupId: каждая часть идёт в свою категорию/карман/счёт,
