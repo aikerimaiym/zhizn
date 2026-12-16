@@ -21,13 +21,23 @@ function mortgage(price, downPct, rate, years) {
   const pay = i > 0 ? loan * i / (1 - Math.pow(1 + i, -n)) : loan / n;
   return { down: r2(price - loan), loan, pay: r2(pay), total: r2(pay * n), over: r2(pay * n - loan) };
 }
+// Справка по программам Казахстана (только при основной валюте ₸). Проверено по официальным сайтам 17.12.2026;
+// условия меняются — перед решением сверять на сайте. [название, ставка %, взнос %, лет, пояснение, ссылка]
+const KZ_PROGRAMS = [
+  ['7-20-25', 7, 20, 25, 'только новостройки; цена жилья до 20–30 млн ₸ по городу; не было жилья', 'https://baspana72025.kz/ru/faq'],
+  ['Наурыз (Отбасы)', 7, 20, 19, '7% — для социально уязвимых, иначе 9%; депозит от 2 млн ₸, отбор по баллам', 'https://hcsbk.kz/ru/to-get-a-loan/nauryz/'],
+  ['Отау (Отбасы)', 7, 20, 19, '7% — для социально уязвимых, иначе 9%; депозит от 1 млн ₸', 'https://hcsbk.kz/ru/to-get-a-loan/otau/'],
+  ['Бақытты Отбасы', 2, 10, 19, 'для очередников отдельных категорий', 'https://hcsbk.kz/ru/affordable-housing/all-about-affordable-housing-programs/'],
+  ['Нұрлы жер', 5, 20, 25, 'для вкладчиков-очередников, квартиры программы', 'https://hcsbk.kz/ru/affordable-housing/all-about-affordable-housing-programs/'],
+];
+const programsHtml = () => baseCur() !== 'KZT' ? '' : `<details style="margin-top:8px"><summary class="muted" style="font-weight:600">Программы Казахстана (на 17.12.2026)</summary>${KZ_PROGRAMS.map((p, i) => `<div class="row"><div style="flex:1;min-width:0"><div class="t">${esc(p[0])} · ${p[1]}% · взнос от ${p[2]}% · до ${p[3]} лет</div><div class="sub">${esc(p[4])} · <a href="${p[5]}" target="_blank" rel="noopener">сайт</a></div></div><button class="btn small light" data-mgp="${i}" style="margin:0;padding:4px 8px">Подставить</button></div>`).join('')}<div class="muted">Приём заявок и лимиты проверяй на сайте банка: они меняются.</div></details>`;
 function mortgageHtml() {
   return `<h2>🏠 Ипотечный калькулятор</h2><div class="card" style="padding:10px 12px">
     <label class="f">Цена жилья</label><input class="in" id="mgPrice" inputmode="decimal" placeholder="0">
     <div class="grid2"><div><label class="f">Первый взнос, %</label><input class="in" id="mgDown" inputmode="decimal" value="20"></div><div><label class="f">Ставка, % годовых</label><input class="in" id="mgRate" inputmode="decimal" placeholder="из банка"></div></div>
     <label class="f">Срок, лет</label><input class="in" id="mgYears" inputmode="numeric" value="15">
     <div class="info" id="mgOut">Впиши цену и ставку</div>
-    <p class="muted">Расчёт по равным платежам, без страховок и комиссий. Условия и ставку проверяй на сайте банка; это не совет брать кредит.</p></div>`;
+    <p class="muted">Расчёт по равным платежам, без страховок и комиссий. Условия и ставку проверяй на сайте банка; это не совет брать кредит.</p>${programsHtml()}</div>`;
 }
 function bindMortgage() {
   const upd = () => {
@@ -37,6 +47,7 @@ function bindMortgage() {
     $('#mgOut').textContent = `Взнос ${money(w.down)}, кредит ${money(w.loan)}. Платёж в месяц ≈ ${money(Math.round(w.pay))}. Переплата ≈ ${money(Math.round(w.over))}.` + (m.days >= 30 ? (free >= w.pay ? ' Платёж помещается в то, что у тебя сейчас остаётся.' : ` Сейчас остаётся ${signed(free)} в месяц — на платёж не хватает.`) : '');
   };
   ['mgPrice', 'mgDown', 'mgRate', 'mgYears'].forEach(id => $('#' + id).addEventListener('input', upd));
+  document.querySelectorAll('[data-mgp]').forEach(b => b.onclick = () => { const p = KZ_PROGRAMS[+b.dataset.mgp]; $('#mgRate').value = p[1]; $('#mgDown').value = p[2]; $('#mgYears').value = p[3]; upd(); toast('Подставила: ' + p[0]); $('#mgPrice').scrollIntoView({ block: 'center' }); });
 }
 
 // ---------- Проверка покупки и «подождать 30 дней» ----------
