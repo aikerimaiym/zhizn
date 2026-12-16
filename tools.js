@@ -128,7 +128,7 @@ async function finAward() {
 
 // ---------- Экран «Инструменты» (вкладка в «Бюджете») ----------
 function renderTools() {
-  $('#view').innerHTML = budgetSeg() + reserveHtml() + buyHtml() + mortgageHtml() + yearHtml() + xpHtml();
+  $('#view').innerHTML = budgetSeg() + reserveHtml() + buyHtml() + mortgageHtml() + yearHtml() + (financeOnly() ? '' : xpHtml());
   bindBudgetSeg(); bindBuy(); bindMortgage();
   $('#resGoal').onchange = async e => { S.cfg.reserveMonths = Math.max(1, Math.round(num(e.target.value)) || 6); await saveCfg(); renderTools(); };
   if ($('#yInfl')) $('#yInfl').onchange = async e => { S.cfg.inflation = e.target.value.trim() === '' ? '' : num(e.target.value); await saveCfg(); renderTools(); };
@@ -137,7 +137,7 @@ function renderTools() {
     S.cfg.finXp = { on, week: Math.max(0, Math.round(num($('#xpWeek').value))), month: Math.max(0, Math.round(num($('#xpMonth').value))), since: on ? (old.on && old.since) || today() : '' };
     await saveCfg(); renderTools();
   };
-  ['xpOn', 'xpWeek', 'xpMonth'].forEach(id => $('#' + id).onchange = saveXp);
+  ['xpOn', 'xpWeek', 'xpMonth'].forEach(id => { if ($('#' + id)) $('#' + id).onchange = saveXp; });
 }
 
 // ---------- Кешбэк прямо в форме траты ----------

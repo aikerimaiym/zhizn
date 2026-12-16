@@ -802,6 +802,7 @@ function goTo(key) {
 // Разделы: «Сегодня» (день), «Финансы» (обзор, история, бюджет, аналитика, отчёт), «План», «Ещё»
 const FIN_TABS = ['overview', 'history', 'budget', 'analytics', 'report'], LIFE_TABS = ['today', 'day', 'days', 'lifeset', 'char'];
 function setTab(t) {
+  if (financeOnly() && (t === 'today' || t === 'plan' || LIFE_TABS.includes(t))) t = 'overview';
   S.tab = t;
   const nav = FIN_TABS.includes(t) ? 'fin' : LIFE_TABS.includes(t) ? 'today' : t === 'import' ? 'more' : t;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === nav));
@@ -825,6 +826,12 @@ function render() {
 }
 
 // ---------- Обзор ----------
+// важное видно сразу, подсказки — свёрнуты
+function warnsHtml(warns) {
+  const one = ([c, t, go]) => go ? `<div class="${c} go" role="button" tabindex="0" data-go="${esc(go)}">${esc(t)}<span class="goarr">›</span></div>` : `<div class="${c}">${esc(t)}</div>`;
+  const main = warns.filter(w => w[0] !== 'info'), tips = warns.filter(w => w[0] === 'info');
+  return main.map(one).join('') + (tips.length ? `<details class="tips"><summary class="muted">Подсказки (${tips.length})</summary>${tips.map(one).join('')}</details>` : '');
+}
 function renderOverview() {
   const m = S.month, b = balances(m);
   const { total, sav, missing } = totals(b);
@@ -879,9 +886,9 @@ function renderOverview() {
     <div class="kpi blue"><div class="l">Всего денег</div><div class="v">${money(total)}</div><div class="s">на конец месяца</div></div>
     <div class="kpi lilac" data-why=""><div class="l">Свободно ⓘ</div><div class="v ${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</div><div class="s">не в карманах · в карманах ${money(ps.inPockets)}</div></div>
     <div class="kpi green"><div class="l">Накопления</div><div class="v">${money(sav)}</div><div class="s">${S.cfg.accounts.some(a => isMetal(accCur(a))) ? 'вкл. металлы' : '&nbsp;'}</div></div>
-    <div class="kpi powder"><div class="l">Сальдо месяца</div><div class="v ${saldo < 0 ? 'neg' : ''}">${money(saldo)}</div><div class="s">пришло − потрачено · отложено ${inc + help ? pct(saldo / (inc + help)) : '–'}</div></div>
+    <div class="kpi powder"><div class="l">Расход за месяц</div><div class="v">${money(exp)}</div><div class="s">пришло ${money(inc + help)}</div></div>
   </div>
-  <h2 data-sum="${warns.filter(w => w[0] === 'warn').length ? '⚠ ' + warns.filter(w => w[0] === 'warn').length : '✓'}">Внимание</h2>${warns.map(([c, t, go]) => go ? `<div class="${c} go" role="button" tabindex="0" data-go="${esc(go)}">${esc(t)}<span class="goarr">›</span></div>` : `<div class="${c}">${esc(t)}</div>`).join('')}
+  <h2 data-sum="${warns.filter(w => w[0] === 'warn').length ? '⚠ ' + warns.filter(w => w[0] === 'warn').length : '✓'}">Внимание</h2>${warnsHtml(warns)}
   <h2 data-sum="сальдо ${money(saldo)}">Месяц</h2>
   <div class="card">
     <div class="row"><span>Доходы (свои)</span><b class="pos">${money(inc)}</b></div>
@@ -1098,7 +1105,7 @@ function renderAdd() {
   <div class="muted" style="margin-top:6px">${esc(T.hint)}</div>
   <input class="amount" id="amount" inputmode="decimal" placeholder="0 ${esc(isMetal(cFrom) ? 'г' : d.cur ? CUR[d.cur].sym : symFrom)}" value="${esc(d.amount)}">
   ${curRowHtml(d)}
-  <label class="f">Где или что <span class="muted">(необязательно — по нему приложение само подберёт категорию)</span></label>
+  <label class="f">Где или что <span class="muted">(необязательно)</span></label>
   <input class="in" id="comment" list="cmtList" autocomplete="off" value="${esc(d.comment)}" placeholder="Магнум, кофе, такси…"><datalist id="cmtList">${commentList().map(c => `<option value="${esc(c)}">`).join('')}</datalist>
   ${S.autoHint ? `<div class="muted" style="margin-top:4px">✨ ${esc(S.autoHint)}</div>` : ''}
   ${d.split === 'cat' ? '' : `${cats.length ? `<label class="f">Категория</label><div class="tiles">${cats.map(c => `<div class="tile ${c === d.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</div>`).join('')}</div>` : ''}
@@ -1120,6 +1127,7 @@ function renderAdd() {
   ${S.edit ? `${S.editGroup ? '' : '<button class="btn light" id="repeat">↺ Повторить сегодня (новая операция)</button>'}<button class="btn danger" id="del">${S.editGroup ? 'Удалить весь чек' : 'Удалить операцию'}</button>` : ''}
   <button class="btn light" id="cancel">Отмена</button>`;
   const sync = () => { d.amount = $('#amount').value; d.account = $('#account').value; d.date = $('#date').value; d.comment = $('#comment').value; if ($('#to')) d.to = $('#to').value; if ($('#amountTo')) d.amountTo = $('#amountTo').value; if ($('#rate')) d.rate = $('#rate').value; if ($('#curRate')) { d.curRate = $('#curRate').value; d.charged = $('#charged').value; } if ($('#dst')) d.dst = $('#dst').value; if ($('#cashback')) d.cashback = $('#cashback').value; syncSplit(d); };
+  simplifyAdd(d);
   bindSplit(d, sync); bindDebtRow(d, sync); bindCurRow(d, sync); bindPhotoRow(d, sync);
   if ($('#textEntry')) $('#textEntry').onclick = textEntry;
   // Смена счёта меняет валюту → перерисовать (значок, курс, поле «получила»)
@@ -1280,8 +1288,7 @@ function quickRow() {
     const k = quickKey(o); if (fk.has(k) || seen.has(k)) continue; seen.add(k); rec.push(o); if (rec.length >= 4) break;
   }
   if (!favs.length && !rec.length) return '';
-  return `<div class="quick">${favs.map(f => `<button class="chip" data-qfav="${f.id}">⭐ ${esc(qLabel(f))}${f.amount ? ' · ' + fmt(f.amount, curOf(f.account)) : ''}</button>`).join('')}${rec.map(o => `<button class="chip" data-qrec="${o.id}">↺ ${esc(qLabel(o))} · ${fmt(o.amount, curOf(o.account))}</button>`).join('')}</div>
-  <div class="muted" style="margin:2px 0 8px">⭐ избранное · ↺ недавние — нажми, форма заполнится сама</div>`;
+  return `<div class="quick">${favs.map(f => `<button class="chip" data-qfav="${f.id}">⭐ ${esc(qLabel(f))}${f.amount ? ' · ' + fmt(f.amount, curOf(f.account)) : ''}</button>`).join('')}${rec.map(o => `<button class="chip" data-qrec="${o.id}">↺ ${esc(qLabel(o))} · ${fmt(o.amount, curOf(o.account))}</button>`).join('')}</div>`;
 }
 function fillFrom(src, withAmount) {
   const d = newDraft();
@@ -1331,7 +1338,12 @@ function afterSaveText(o) {
 }
 
 // ---------- Бюджет: карманы и план/факт ----------
-const budgetSeg = () => `<div class="seg" style="margin-bottom:10px">${[['pockets', '💼 Карманы'], ['goals', '🎯 Цели'], ['pay', '📅 Платежи'], ['capital', '🏛 Капитал'], ['tools', '🧮 Инструменты'], ['plan', '▤ План и факт']].map(([k, l]) => `<button class="chip ${(S.btab || 'pockets') === k ? 'on' : ''}" data-btab="${k}">${l}</button>`).join('')}</div>`;
+const BUDGET_MORE = [['goals', '🎯 Цели'], ['capital', '🏛 Капитал'], ['plan', '▤ План и факт'], ['tools', '🧮 Инструменты']];
+const budgetSeg = () => {
+  const cur = S.btab || 'pockets', more = BUDGET_MORE.some(x => x[0] === cur);
+  const chip = (k, l, on) => `<button class="chip ${on ? 'on' : ''}" data-btab="${k}">${l}</button>`;
+  return `<div class="seg" style="margin-bottom:10px">${chip('pockets', '💼 Карманы', cur === 'pockets')}${chip('pay', '📅 Платежи', cur === 'pay')}${chip('goals', '⋯ Ещё', more)}</div>${more ? `<div class="seg" style="margin-bottom:10px">${BUDGET_MORE.map(([k, l]) => chip(k, l, cur === k)).join('')}</div>` : ''}`;
+};
 function bindBudgetSeg() { document.querySelectorAll('[data-btab]').forEach(b => b.onclick = () => { S.btab = b.dataset.btab; S.dist = false; renderBudget(); }); }
 function renderBudget() { const b = S.btab || 'pockets'; if (b === 'pockets') return renderPockets(); if (b === 'pay') return renderPayments(); if (b === 'tools') return renderTools(); if (b === 'capital') return renderCapital(); if (b === 'goals') return renderGoals(); return renderPlanFact(); }
 function renderPayments() {
@@ -1617,6 +1629,7 @@ function renderPlanFact() {
 function renderMore() {
   const b = balances();
   $('#view').innerHTML = `
+  ${modeHtml()}
   <h2 id="secAcc">Счета</h2>
   <div class="card" style="padding:10px 12px"><label class="f" style="margin-top:0">Дата начала учёта</label>
     ${S.cfg.accounts.some(startSaved) ? `<div style="display:flex;justify-content:space-between"><b>${dRu(S.cfg.startDate)}</b><span class="sub">🔒 закреплена</span></div>` : `<input class="in" type="date" id="startDate" value="${S.cfg.startDate}">`}
@@ -2051,10 +2064,11 @@ async function init() {
   await Rates.load();
   if ((Rates.used().length || !Rates.data) && Rates.stale() && navigator.onLine !== false) Rates.refresh().then(() => { if (S.tab !== 'add') render(); }).catch(() => {});
   const t = today(); S.month = t < S.cfg.startDate ? mkey(S.cfg.startDate) : mkey(t);
-  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'add') return plusMenu(); setTab(b.dataset.tab === 'fin' ? 'overview' : b.dataset.tab); });
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'add') { if (!financeOnly()) return plusMenu(); S.backTab = S.tab === 'add' ? null : S.tab; S.edit = null; S.draft = null; return setTab('add'); } setTab(b.dataset.tab === 'fin' ? 'overview' : b.dataset.tab); });
   $('#mPrev').onclick = () => { S.month = mshift(S.month, -1); render(); };
   $('#mNext').onclick = () => { S.month = mshift(S.month, 1); render(); };
-  render();
+  applyMode();
+  if (financeOnly()) setTab('overview'); else render();
   if (new URLSearchParams(location.search).get('add')) { history.replaceState(null, '', location.pathname); S.draft = null; setTab('add'); }
   Sync.mark(Sync.enabled() ? 'wait' : 'off');
   finAward().catch(() => {});

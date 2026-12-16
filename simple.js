@@ -1,0 +1,36 @@
+'use strict';
+/* Жизнь — проще для чтения: режим «Только финансы», короткая форма «+» (редкое — под «Ещё»). */
+
+const financeOnly = () => !!(S.cfg && S.cfg.financeOnly);
+
+// нижнее меню в режиме «Только финансы»: без «Сегодня» и «План»
+function applyMode() {
+  const on = financeOnly();
+  ['today', 'plan'].forEach(t => { const b = document.querySelector(`.tabs button[data-tab="${t}"]`); if (b) b.style.display = on ? 'none' : ''; });
+  if (on && (S.tab === 'plan' || LIFE_TABS.includes(S.tab))) S.tab = 'overview';
+}
+const modeHtml = () => `<div class="card" style="padding:10px 12px"><label class="f" style="margin:0;font-size:15px;color:var(--ink)"><input type="checkbox" id="finOnly" ${financeOnly() ? 'checked' : ''}> <b>Только финансы</b></label>
+  <div class="muted">Скрывает «Сегодня», «План» и игру. Данные не удаляются.</div></div>`;
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'finOnly') return;
+  S.cfg.financeOnly = e.target.checked; await saveCfg(); applyMode(); setTab('more');
+});
+
+// форма «+»: сразу сумма, «где или что», категория и счёт; остальное — под «Ещё»
+function simplifyAdd(d) {
+  const view = $('#view'), err = $('#err'); if (!err) return;
+  const box = document.createElement('details'); box.className = 'card morebox';
+  box.innerHTML = `<summary>Ещё: валюта, чек, долги, фото</summary>`;
+  box.open = !!(S.moreOpen || d.cur || d.split || d.cashback || d.photo || d.shop);
+  const move = el => { if (el) box.appendChild(el); };
+  const extra = $('#forShop') || $('#textEntry') || view.querySelector('[data-qdebt]'); move(extra && extra.closest('.quick'));
+  const cur = view.querySelector('.currow');
+  if (cur) { const next = []; let n = cur.nextElementSibling; while (d.cur && n && (n.classList.contains('grid2') || n.classList.contains('muted'))) { next.push(n); n = n.nextElementSibling; } move(cur); next.forEach(move); }
+  move(view.querySelector('.splitbox') || ($('#splitCat') && $('#splitCat').parentElement));
+  const cb = $('#cashback'); if (cb) { move(cb.previousElementSibling); move(cb); }
+  move($('#photoFile') && $('#photoFile').closest('label').parentElement);
+  move($('#favAdd') && $('#favAdd').closest('label'));
+  if (box.children.length < 2) return;
+  err.parentElement.insertBefore(box, err);
+  box.addEventListener('toggle', () => { S.moreOpen = box.open; });
+}

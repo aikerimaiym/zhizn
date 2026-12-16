@@ -333,3 +333,13 @@ h2{margin:12px 0 6px}
 .calcbar button{width:40px;height:34px;border:0;border-radius:9px;background:var(--lilac);color:var(--accent);font-size:18px}
 .modal.dlg{z-index:60}
 .currow{display:flex;justify-content:center;align-items:center;gap:6px}
+
+/* крупнее и спокойнее */
+html,body{font-size:16px}
+.row .sub,.sub{font-size:13px}
+.muted{font-size:13.5px}
+label.f{font-size:13.5px}
+.kpi .l{font-size:13px}
+.kpi .s{font-size:12px}
+.morebox{padding:6px 12px;margin-top:12px}
+.morebox summary,.tips summary{cursor:pointer;color:var(--accent);font-weight:600;padding:4px 0}
