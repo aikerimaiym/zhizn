@@ -234,7 +234,7 @@ function bindImport() {
     Sync.soon();
     toast(`📥 Внесено ${ops.length} операций${newPeople.length ? ` · новые люди: ${newPeople.join(', ')}` : ''}`);
     const closing = I.closing, acc = I.acc; S.imp = null;
-    if (closing && Math.abs(r2(balances()[acc]) - r2(closing.amount)) > 0.009) toast(`Внесено. Остаток по выписке ${money(closing.amount)}, в приложении ${money(balances()[acc])} — проверь сверкой («Ещё → Счета»)`);
+    if (closing && Math.abs(r2(balances()[acc]) - r2(closing.amount)) > 0.009) toast(`Внесено. Остаток по выписке ${money(closing.amount)}, в приложении ${money(balances()[acc])} — проверь сверкой («Настройки → Счета»)`);
     S.hf = { per: 'all', from: '', to: '', type: '', cat: '', acc, person: '' }; setTab('history');
   };
 }

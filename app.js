@@ -10,8 +10,8 @@ const TYPES = [
   { t: 'Помощь', sign: 1, grp: '', person: true, to: false, hint: 'Деньги от людей — не свой доход' },
   { t: 'Перевод между счетами', sign: -1, grp: '', person: false, to: true, hint: 'Между своими счетами в одной валюте. Общий баланс не меняется' },
   { t: 'Обмен валюты', sign: -1, grp: '', person: false, to: true, fx: true, hint: 'Покупка или продажа валюты или золота: укажи, сколько отдала и сколько получила' },
-  { t: 'Заём получен', sign: 1, grp: '', person: true, to: false, hint: 'Мне дали в долг: деньги приходят на счёт, долг появится в «Бюджет → Капитал»' },
-  { t: 'Заём выдан', sign: -1, grp: '', person: true, to: false, hint: 'Я дала в долг: деньги уходят со счёта, долг появится в «Бюджет → Капитал → Мне должны»' },
+  { t: 'Заём получен', sign: 1, grp: '', person: true, to: false, hint: 'Мне дали в долг: деньги приходят на счёт, долг появится в «Меню → Долги и активы»' },
+  { t: 'Заём выдан', sign: -1, grp: '', person: true, to: false, hint: 'Я дала в долг: деньги уходят со счёта, долг появится в «Меню → Долги и активы → Мне должны»' },
   { t: 'Мне вернули долг', sign: 1, grp: '', person: true, to: false, hint: 'Мне вернули деньги, которые я давала в долг — долг уменьшится' },
   { t: 'Я вернула долг', sign: -1, grp: '', person: true, to: false, hint: 'В том числе платёж по рассрочке' },
   { t: 'Корректировка +', sign: 1, grp: '', person: false, to: false, hint: 'Сверка: в банке больше' },
@@ -92,7 +92,7 @@ const DB = {
 };
 
 // ---------- Состояние ----------
-const S = { ops: [], cfg: null, life: null, month: '2026-12', tab: 'today', edit: null, draft: null, q: '' };
+const S = { ops: [], cfg: null, life: null, month: '2026-12', tab: 'overview', edit: null, draft: null, q: '' };
 function defaultCfg() {
   return {
     version: 1, updatedAt: 0, // 0 = стартовые настройки: при синхронизации их заменят настоящие с другого устройства
@@ -673,7 +673,7 @@ function renderCapital() {
     <div class="seg">${Object.entries(DEBT_KINDS).map(([k, l]) => `<button class="chip ${k === kind ? 'on' : ''}" data-dkind="${k}">${l}</button>`).join('')}</div>
     <label class="f">Название</label><input class="in" id="dName" value="${esc(ed ? ed.name : '')}" placeholder="${kind === 'installment' ? 'Например: Рассрочка на телефон' : kind === 'credit' ? 'Например: Кредит на машину' : kind === 'lent' ? 'Например: Айгерим до зарплаты' : 'Например: Заём у брата'}">
     <label class="f">${kind === 'lent' ? 'Кто должен' : 'Кому плачу (банк или человек)'}</label><select class="in" id="dPerson"><option value="">—</option>${S.cfg.people.map(p => `<option ${ed && p.name === ed.person ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-    <div class="muted">Нет в списке? Добавь в «Ещё → Люди» (например, «Kaspi рассрочка» уже есть).</div>
+    <div class="muted">Нет в списке? Добавь в «Настройки → Люди» (например, «Kaspi рассрочка» уже есть).</div>
     <div class="grid2"><div><label class="f">${kind === 'lent' ? 'Сколько должны сейчас' : 'Остаток долга сейчас'}</label><input class="in" id="dBal" inputmode="decimal" value="${ed ? debtBalance(ed) : ''}"></div>
       <div><label class="f">На дату</label><input class="in" type="date" id="dDate" value="${today()}"></div></div>
     ${kind === 'lent' ? '' : `<div class="grid2"><div><label class="f">Платёж в месяц</label><input class="in" id="dMonthly" inputmode="decimal" value="${ed ? ed.monthly || '' : ''}"></div>
@@ -788,6 +788,7 @@ function goTo(key) {
   const [k, arg] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)];
   let sel = null;
   if (k === 'hist') setTab('history');
+  else if (k === 'goals') setTab('goals');
   else if (['plan', 'pockets', 'pay', 'goals', 'dist', 'pocket', 'cap'].includes(k)) {
     S.btab = { plan: 'plan', pay: 'pay', goals: 'goals', cap: 'capital' }[k] || 'pockets'; S.dist = k === 'dist'; setTab('budget');
     if (k === 'pocket') sel = `[data-pocketrow="${CSS.escape(arg)}"]`;
@@ -800,28 +801,22 @@ function goTo(key) {
   if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1800); }
 }
 // Разделы: «Сегодня» (день), «Финансы» (обзор, история, бюджет, аналитика, отчёт), «План», «Ещё»
-const FIN_TABS = ['overview', 'history', 'budget', 'analytics', 'report'], LIFE_TABS = ['today', 'day', 'days', 'lifeset', 'char'];
+const TITLES = { overview: 'Главная', history: 'Операции', budget: 'План', goals: 'Цели', analytics: 'Аналитика', report: 'Отчёт', add: 'Операция', more: 'Настройки', import: 'Импорт', today: 'Мой день', plan: 'Расписание', day: 'Отчёт дня', days: 'Дни', lifeset: 'Настройки дня', char: 'Персонаж' };
+const FIN_TABS = ['overview', 'history', 'budget', 'goals', 'analytics', 'report'], LIFE_TABS = ['today', 'day', 'days', 'lifeset', 'char'];
 function setTab(t) {
   if (financeOnly() && (t === 'today' || t === 'plan' || LIFE_TABS.includes(t))) t = 'overview';
   S.tab = t;
-  const nav = FIN_TABS.includes(t) ? 'fin' : LIFE_TABS.includes(t) ? 'today' : t === 'import' ? 'more' : t;
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === nav));
-  const bs = $('#brandSub'); if (bs) bs.textContent = '· ' + ({ fin: 'Финансы', add: 'Финансы', today: 'Сегодня', plan: 'План', more: 'Ещё' }[nav] || '');
+  const nav = t === 'report' ? 'analytics' : t;
+  if (t !== 'add') document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === nav));
   render(); window.scrollTo(0, 0);
-}
-function renderFinNav() {
-  const el = $('#finNav'); if (!el) return;
-  const show = ['overview', 'history', 'budget'].includes(S.tab);
-  el.style.display = show ? '' : 'none'; if (!show) return;
-  el.innerHTML = `<div class="seg">${[['overview', '◉ Обзор'], ['history', '☰ История'], ['budget', '▤ Бюджет'], ['analytics', '📊 Аналитика']].map(([k, l]) => `<button class="chip ${S.tab === k ? 'on' : ''}" data-fin="${k}">${l}</button>`).join('')}</div>`;
-  el.querySelectorAll('[data-fin]').forEach(b => b.onclick = () => setTab(b.dataset.fin));
 }
 function render() {
   const im = $('#intModal'); if (im) im.remove();
   $('#mLabel').textContent = mlabel(S.month);
-  $('#monthBar').style.visibility = (!FIN_TABS.includes(S.tab) || (S.tab === 'analytics' && anState().p !== 'm') || (S.tab === 'history' && S.hf && S.hf.per !== 'month')) ? 'hidden' : 'visible';
-  renderFinNav();
-  ({ overview: renderOverview, history: renderHistory, add: renderAdd, budget: renderBudget, more: renderMore, analytics: renderAnalytics, report: renderReport,
+  $('#monthBar').style.visibility = (!FIN_TABS.includes(S.tab) || S.tab === 'goals' || (S.tab === 'analytics' && anState().p !== 'm') || (S.tab === 'history' && S.hf && S.hf.per !== 'month')) ? 'hidden' : 'visible';
+  document.body.dataset.tab = S.tab;
+  const bs = $('#brandSub'); if (bs) bs.textContent = S.tab === 'budget' && S.btab === 'capital' ? 'Долги и активы' : S.tab === 'budget' && S.btab === 'tools' ? 'Инструменты' : TITLES[S.tab] || '';
+  ({ overview: renderOverview, history: renderHistory, add: renderAdd, budget: renderBudget, more: renderMore, analytics: renderAnalytics, goals: renderGoals, report: renderReport,
     today: renderToday, day: renderDay, days: renderDays, lifeset: renderLifeSet, plan: renderPlan, char: renderChar, import: renderImport })[S.tab]();
 }
 
@@ -843,15 +838,15 @@ function renderOverview() {
   const errs = live().filter(o => validate(o)).length;
   const over = bud.cats.filter(c => c.plan > 0 && c.fact > c.plan);
   const warns = [];
-  if (errs) warns.push(['warn', `⚠ Операций с ошибками: ${errs} — открой «Историю», они не в итогах`, 'hist']);
+  if (errs) warns.push(['warn', `⚠ Операций с ошибками: ${errs} — открой «Операции», они не в итогах`, 'hist']);
   over.forEach(c => warns.push(['warn', `⚠ Перерасход: ${c.cat} — ${money(c.fact - c.plan)} сверх плана`, 'plan']));
   const now = balances();
   // Сверка: незакрытое расхождение (снимок на момент сверки, а не «живая» цифра) и напоминание раз в неделю
-  openAccs().filter(a => a.reconPending).forEach(a => { const p = a.reconPending; warns.push(['warn', `⚠ ${a.name}: при сверке ${p.date.split('-').reverse().join('.')} в банке было ${fmt(p.bank, accCur(a))}, по учёту ${fmt(p.calc, accCur(a))} — «Ещё → Счета»: найди операцию или внеси корректировку`, 'acc:' + a.name]); });
+  openAccs().filter(a => a.reconPending).forEach(a => { const p = a.reconPending; warns.push(['warn', `⚠ ${a.name}: при сверке ${p.date.split('-').reverse().join('.')} в банке было ${fmt(p.bank, accCur(a))}, по учёту ${fmt(p.calc, accCur(a))} — «Настройки → Счета»: найди операцию или внеси корректировку`, 'acc:' + a.name]); });
   const toRecon = live().length ? openAccs().filter(a => !isMetal(accCur(a)) && !a.reconPending && accHasOps(a) && (!a.reconciledAt || dDiff(today(), a.reconciledAt) >= 7)) : [];
-  if (toRecon.length) warns.push(['info', `🔎 Пора сверить с банком: ${toRecon.map(a => a.name).join(', ')} — «Ещё → Счета → Сверить» (раз в неделю)`, 'acc:' + toRecon[0].name]);
+  if (toRecon.length) warns.push(['info', `🔎 Пора сверить с банком: ${toRecon.map(a => a.name).join(', ')} — «Настройки → Счета → Сверить» (раз в неделю)`, 'acc:' + toRecon[0].name]);
   void now;
-  if (ps.free < 0) warns.push(['warn', `⚠ Карманы больше, чем денег, на ${money(-ps.free)} — «Бюджет → Карманы»`, 'pockets']);
+  if (ps.free < 0) warns.push(['warn', `⚠ Карманы больше, чем денег, на ${money(-ps.free)} — «План → Карманы»`, 'pockets']);
   S.cfg.accounts.filter(a => !a.closed && depEnd(a) && dDiff(depEnd(a), today()) > 0 && dDiff(depEnd(a), today()) <= 30).forEach(a => warns.push(['info', a.autoRenew ? `🔄 Депозит «${a.name}» заканчивается ${depEnd(a).split('-').reverse().join('.')} и продлится автоматически — в этот день проверь новую ставку` : `🏦 Депозит «${a.name}» заканчивается ${depEnd(a).split('-').reverse().join('.')} — реши: продлить, переоформить или забрать`, 'acc:' + a.name]));
   if (allPayments().length) {
     const pf = payForecast(), soon = payCalendar(today(), dAdd(today(), 3)).filter(r => r.p.kind === 'out' && r.status !== 'paid');
@@ -865,47 +860,23 @@ function renderOverview() {
     : ['warn', `⚠ Буфер почти израсходован: осталось ${money(buf.bal)} из ${money(bufT)}`, 'pockets']);
   debts().filter(d => debtOver(d) > 0).forEach(d => warns.push(['warn', `⚠ ${isLent(d) ? (d.person || d.name) + ' вернул(а)' : 'Ты вернула'} на ${money(debtOver(d))} больше долга — отметь, что это за деньги`, 'cap']));
   negPockets.forEach(p => warns.push(['warn', `⚠ Карман «${p.name}» в минусе на ${money(-p.bal)} — не хватило свободных денег, покрой его из других карманов`, 'pocket:' + p.name]));
-  if (ps.free > 0 && ps.inPockets === 0 && live().length) warns.push(['info', `ℹ ${money(ps.free)} без назначения — разложи по карманам: «Бюджет → Карманы»`, 'dist']);
-  if (missing.length) warns.push(['warn', `⚠ Нет курса для: ${missing.join(', ')} — эти счета не вошли в итоги. Обнови курсы: «Ещё → Валюты и курсы»`, 'cur']);
+  if (ps.free > 0 && ps.inPockets === 0 && live().length) warns.push(['info', `ℹ ${money(ps.free)} без назначения — разложи по карманам: «План → Карманы»`, 'dist']);
+  if (missing.length) warns.push(['warn', `⚠ Нет курса для: ${missing.join(', ')} — эти счета не вошли в итоги. Обнови курсы: «Настройки → Валюты и курсы»`, 'cur']);
   if (goals().some(g => !g.archived)) {
     const gsum = goalsSummary(pocketState(mkey(today())));
-    gsum.infos.filter(i => i.late).slice(0, 2).forEach(i => warns.push(['warn', `⚠ Срок цели «${i.g.name}» прошёл — осталось накопить ${money(i.rest)}. Поменяй срок или сумму в «Бюджет → Цели»`, 'goals']));
+    gsum.infos.filter(i => i.late).slice(0, 2).forEach(i => warns.push(['warn', `⚠ Срок цели «${i.g.name}» прошёл — осталось накопить ${money(i.rest)}. Поменяй срок или сумму в «Цели»`, 'goals']));
     gsum.infos.filter(i => !i.done && !i.late && i.g.deadline && !i.onTrack).slice(0, 2).forEach(i => warns.push(['info', `🎯 Цель «${i.g.name}» отстаёт: нужно ${money(i.need)}/мес${i.pace ? ', сейчас ' + money(i.pace) + '/мес' : ''}`, 'goals']));
     if (gsum.extra > 0) warns.push(['info', `🎯 Чтобы успеть ко всем целям, не хватает ${money(gsum.extra)} в месяц`, 'goals']);
   }
-  if (!bud.plan) warns.push(['info', 'ℹ План на месяц пуст — задай «План в месяц» в разделе «Ещё → Категории»', 'cat']);
+  if (!bud.plan) warns.push(['info', 'ℹ План на месяц пуст — задай «План в месяц» в разделе «Настройки → Категории»', 'cat']);
   const noStart = openAccs().filter(a => !startSaved(a));
-  if (noStart.length) warns.push(['info', `ℹ Сохрани начальный остаток: ${noStart.map(a => a.name).join(', ')} — «Ещё → Счета»`, 'acc:' + noStart[0].name]);
+  if (noStart.length) warns.push(['info', `ℹ Сохрани начальный остаток: ${noStart.map(a => a.name).join(', ')} — «Настройки → Счета»`, 'acc:' + noStart[0].name]);
   const sw = syncWarn(); if (sw) warns.push(sw);
   if (!warns.length) warns.push(['ok', '✓ Всё в порядке']);
-  const topCats = bud.cats.filter(c => c.plan || c.fact).sort((a, b) => b.fact - a.fact);
-  const people = S.cfg.people.map(p => ({ p: p.name, v: live().filter(o => o.person === p.name && mkey(o.date) === m && !validate(o) && TYPE[o.type].sign > 0).reduce((s, o) => s + opBase(o), 0) })).filter(x => x.v);
   setTimeout(() => { if (S.tab === 'overview' && !$('[data-ovper]')) $('#view').insertAdjacentHTML('beforeend', periodHtml()); });
-  $('#view').innerHTML = maturityHtml() + monthCloseHtml() + `
-  <div class="cards">
-    <div class="kpi blue"><div class="l">Всего денег</div><div class="v">${money(total)}</div><div class="s">на конец месяца</div></div>
-    <div class="kpi lilac" data-why=""><div class="l">Свободно ⓘ</div><div class="v ${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</div><div class="s">не в карманах · в карманах ${money(ps.inPockets)}</div></div>
-    <div class="kpi green"><div class="l">Накопления</div><div class="v">${money(sav)}</div><div class="s">${S.cfg.accounts.some(a => isMetal(accCur(a))) ? 'вкл. металлы' : '&nbsp;'}</div></div>
-    <div class="kpi powder"><div class="l">Расход за месяц</div><div class="v">${money(exp)}</div><div class="s">пришло ${money(inc + help)}</div></div>
-  </div>
-  <h2 data-sum="${warns.filter(w => w[0] === 'warn').length ? '⚠ ' + warns.filter(w => w[0] === 'warn').length : '✓'}">Внимание</h2>${warnsHtml(warns)}
-  <h2 data-sum="сальдо ${money(saldo)}">Месяц</h2>
-  <div class="card">
-    <div class="row"><span>Доходы (свои)</span><b class="pos">${money(inc)}</b></div>
-    <div class="row"><span>Помощь</span><b>${money(help)}</b></div>
-    <div class="row"><span>Расходы</span><b class="neg">${money(exp)}</b></div>
-    ${debts().length || assets().length ? `<div class="row"><span>Чистый капитал <span class="sub">· Бюджет → Капитал</span></span><b>${money(capital().net)}</b></div>` : ''}
-    <div class="row"><span class="sub">к прошлому месяцу</span><span class="sub">${prevExp ? (exp >= prevExp ? '+' : '') + pct(exp / prevExp - 1) + ' расходов' : '–'}</span></div>
-  </div>
-  <h2 data-sum="${money(bud.fact)} из ${money(bud.plan)}">Бюджет по категориям</h2>
-  <div class="card">${topCats.length ? topCats.map(catBar).join('') : '<div class="row muted">Пока нет плана и расходов</div>'}</div>
-  ${overviewCharts(m)}
-  <h2 data-sum="${money(total)}">Счета</h2>
-  <div class="card">${S.cfg.accounts.filter(a => !a.closed || r2(b[a.name])).map(a => accRow(a, b[a.name])).join('')}</div>
-  ${S.cfg.accounts.some(a => accCur(a) !== baseCur()) ? `<p class="muted">Счета в другой валюте и металлы пересчитаны в ${CUR[baseCur()].sym} по текущему курсу${Rates.data ? ' (' + esc(Rates.data.src) + ', ' + esc(Rates.data.date) + ')' : ''}.</p>` : ''}
-  ${people.length ? `<h2 data-sum="${money(people.reduce((a, x) => a + x.v, 0))}">Деньги от людей</h2><div class="card">${people.map(x => `<div class="row"><span>${esc(x.p)}</span><b>${money(x.v)}</b></div>`).join('')}</div>` : ''}`;
+  $('#view').innerHTML = homeHtml(m, { ps, total, sav, inc, help, exp, bud, warns, b });
   document.querySelectorAll('[data-go]').forEach(el => el.onclick = () => goTo(el.dataset.go));
-  bindOverviewCharts();
+  bindHome();
   bindMaturity();
   interestModal();
 }
@@ -966,7 +937,7 @@ function maturityHtml() {
       <button class="btn small" data-mat="renewOk|${esc(a.name)}">✓ ${a.autoRenew ? 'Подтвердить продление' : 'Продлить'}</button>`;
     const moveForm = same.length ? `<div class="grid2"><div><label class="f">На счёт</label><select class="in" id="matTo">${same.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select></div>
       <div><label class="f">Сумма</label><input class="in" id="matAmt" inputmode="decimal" value="${r2(bal)}"></div></div>
-      <button class="btn small" data-mat="moveOk|${esc(a.name)}">Перевести</button>` : `<div class="muted">Нет другого счёта в этой валюте — добавь его в «Ещё → Счета».</div>`;
+      <button class="btn small" data-mat="moveOk|${esc(a.name)}">Перевести</button>` : `<div class="muted">Нет другого счёта в этой валюте — добавь его в «Настройки → Счета».</div>`;
     return `<div class="card" style="padding:10px 12px;border:2px solid var(--lilac2)">${head}
       <div class="seg" style="margin-top:8px">
         <button class="chip ${ui === 'renew' ? 'on' : ''}" data-mat="renew|${esc(a.name)}">${a.autoRenew ? '✓ Продлён — подтвердить' : '🔄 Продлить'}</button>
@@ -1338,14 +1309,14 @@ function afterSaveText(o) {
 }
 
 // ---------- Бюджет: карманы и план/факт ----------
-const BUDGET_MORE = [['goals', '🎯 Цели'], ['capital', '🏛 Капитал'], ['plan', '▤ План и факт'], ['tools', '🧮 Инструменты']];
 const budgetSeg = () => {
-  const cur = S.btab || 'pockets', more = BUDGET_MORE.some(x => x[0] === cur);
-  const chip = (k, l, on) => `<button class="chip ${on ? 'on' : ''}" data-btab="${k}">${l}</button>`;
-  return `<div class="seg" style="margin-bottom:10px">${chip('pockets', '💼 Карманы', cur === 'pockets')}${chip('pay', '📅 Платежи', cur === 'pay')}${chip('goals', '⋯ Ещё', more)}</div>${more ? `<div class="seg" style="margin-bottom:10px">${BUDGET_MORE.map(([k, l]) => chip(k, l, cur === k)).join('')}</div>` : ''}`;
+  if (S.tab === 'goals') return '';
+  const cur = S.btab || 'plan';
+  if (cur === 'capital' || cur === 'tools') return '';
+  return `<div class="segbar" role="tablist">${[['plan', 'Бюджет'], ['pay', 'Платежи'], ['pockets', 'Карманы']].map(([k, l]) => `<button role="tab" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}" data-btab="${k}">${l}</button>`).join('')}</div>`;
 };
 function bindBudgetSeg() { document.querySelectorAll('[data-btab]').forEach(b => b.onclick = () => { S.btab = b.dataset.btab; S.dist = false; renderBudget(); }); }
-function renderBudget() { const b = S.btab || 'pockets'; if (b === 'pockets') return renderPockets(); if (b === 'pay') return renderPayments(); if (b === 'tools') return renderTools(); if (b === 'capital') return renderCapital(); if (b === 'goals') return renderGoals(); return renderPlanFact(); }
+function renderBudget() { const b = S.btab === 'goals' ? (S.btab = 'plan') : S.btab || (S.btab = 'plan'); if (b === 'pockets') return renderPockets(); if (b === 'pay') return renderPayments(); if (b === 'tools') return renderTools(); if (b === 'capital') return renderCapital(); if (b === 'goals') return renderGoals(); return renderPlanFact(); }
 function renderPayments() {
   const t = today(), f = payForecast();
   const cal = payCalendar(dAdd(t, -45), dAdd(t, 45));
@@ -1378,12 +1349,13 @@ function renderPayments() {
   </div></details>`;
   bindBudgetSeg(); bindPayForm(p0);
   document.querySelectorAll('[data-payedit]').forEach(b => b.onclick = () => { S.payEdit = b.dataset.payedit; renderPayments(); setTimeout(() => $('#pfName') && $('#pfName').scrollIntoView({ block: 'center' }), 50); });
-  document.querySelectorAll('[data-paynow]').forEach(b => b.onclick = () => {
-    const [id, due] = b.dataset.paynow.split('|'), p = allPayments().find(x => x.id === id), r = cal.find(x => x.p.id === id && x.due === due);
+  document.querySelectorAll('[data-paynow]').forEach(b => b.onclick = () => payNow(...b.dataset.paynow.split('|')));
+}
+function payNow(id, due) {
+    const p = allPayments().find(x => x.id === id), r = payCalendar(dAdd(today(), -45), dAdd(today(), 45)).find(x => x.p.id === id && x.due === due);
     S.edit = null;
     S.draft = { ...newDraft(), type: p.kind === 'out' ? 'Расход' : (p.person ? 'Помощь' : 'Доход'), amount: String(r ? r.left : p.amount), account: p.account || newDraft().account, cat: p.cat || '', sub: p.sub || '', person: p.person || '', payId: id, date: today() };
     setTab('add');
-  });
 }
 function payForm(p, accOpts) {
   p = p || {}; const kind = p.kind || 'out';
@@ -1464,7 +1436,7 @@ function renderPockets() {
   <details class="card" style="padding:4px 12px"><summary class="muted" style="font-weight:600">Как работают карманы?</summary><div class="muted" style="padding-bottom:8px">
     <p style="margin:4px 0"><b>Карман — деньги с назначением</b>: на машину, на обязательные платежи, на повседневные траты. Деньги остаются на твоих счетах, карман просто «помечает», для чего они.</p>
     <p style="margin:4px 0"><b>Свободно</b> = деньги на обычных счетах − всё, что лежит в карманах. Если карманов больше, чем денег, приложение предупредит.</p>
-    <p style="margin:4px 0"><b>Трата</b> уменьшает карман своей категории (бензин → «Автомобиль»). Какая категория в каком кармане — «Ещё → Категории».</p>
+    <p style="margin:4px 0"><b>Трата</b> уменьшает карман своей категории (бензин → «Автомобиль»). Какая категория в каком кармане — «Настройки → Категории».</p>
     <p style="margin:4px 0"><b>Пришли деньги</b> — приложение предложит разложить их по правилу: обязательные → накопительные → гибкие → буфер (до 10% месячного плана).</p>
     ${Object.values(POCKET_KINDS).map(k => `<p style="margin:4px 0">${k.i} <b>${k.l}</b>: ${k.d}.</p>`).join('')}
     <p style="margin:4px 0">🛡 <b>Подушка</b> — это твои накопительные счета (депозит, металлы). Пополняется переводом на депозит.</p>
@@ -1503,7 +1475,7 @@ function pocketRow(p) {
   const neg = p.bal < 0;
   const detail = p.linkSavings ? 'накопительные счета · пополняется переводом на депозит'
     : p.kind === 'buffer' ? `цель: ${money(0.1 * pocketState(S.month).planTotal)} (10% плана)`
-    : p.kind === 'goal' ? `в этом месяце: +${money(Math.max(0, p.inM))} · подробно — «Бюджет → Цели»`
+    : p.kind === 'goal' ? `в этом месяце: +${money(Math.max(0, p.inM))} · подробно — «Цели»`
     : `в этом месяце: +${money(Math.max(0, p.inM))} · потрачено ${money(p.spentM)} · план ${money(p.plan)}${p.auto ? ' · ' + money(p.auto) + ' взято из «Свободно»' : ''}${p.kind === 'flexible' ? ' · остаток вернётся в «Свободно» 1-го' : ''}`;
   const attr = ` data-pocketrow="${esc(p.name)}"`;
   return `<div class="row"${attr} style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span class="t">${k.i} ${esc(p.label || p.name)}</span><b class="${neg ? 'neg' : ''}">${money(p.bal)}</b></div>
@@ -1607,7 +1579,7 @@ function renderPlanFact() {
   <div class="kpi blue"><div class="l">Исполнение</div><div class="v">${b.plan ? pct(b.fact / b.plan) : '–'}</div></div></div>
   <details class="card" style="padding:4px 12px;margin-top:10px"><summary class="muted" style="font-weight:600">Откуда план и как его поменять?</summary>
   <div class="muted" style="padding-bottom:8px">
-    <p style="margin:4px 0"><b>Обычный план</b> берётся из «Ещё → Категории → План в месяц» — средняя сумма, одна на все месяцы.</p>
+    <p style="margin:4px 0"><b>Обычный план</b> берётся из «Настройки → Категории → План в месяц» — средняя сумма, одна на все месяцы.</p>
     <p style="margin:4px 0"><b>Только для этого месяца</b>: нажми на сумму в колонке «План» и впиши другую. Например, в декабре на подарки 40 000 вместо обычных 10 000 — остальные месяцы не изменятся.</p>
     <p style="margin:4px 0">«Остаток» — сколько ещё можно потратить по плану; красным — перерасход.</p>
   </div></details>
@@ -1629,6 +1601,7 @@ function renderPlanFact() {
 function renderMore() {
   const b = balances();
   $('#view').innerHTML = `
+  ${appearanceHtml()}
   ${modeHtml()}
   <h2 id="secAcc">Счета</h2>
   <div class="card" style="padding:10px 12px"><label class="f" style="margin-top:0">Дата начала учёта</label>
@@ -1672,7 +1645,7 @@ function renderMore() {
     <p style="margin:4px 0">Впиши, <b>сколько обычно тратишь</b> на подкатегорию <b>в среднем месяце</b>. Эта сумма сама становится планом <b>для каждого месяца</b> — заполнять заново не нужно.</p>
     <p style="margin:4px 0">Пример: на кафе обычно уходит ~15 000 ₸ → пишешь 15 000. Каждый месяц приложение покажет: «осталось 2 700 ₸» или «перерасход».</p>
     <p style="margin:4px 0">Заполняй только то, на что реально тратишь. Пусто — значит «не планирую». Траты раз в год (страховка, сезонная одежда) раздели на 12.</p>
-    <p style="margin:4px 0"><b>Особый месяц</b> (праздники, поездка) — меняется на вкладке «Бюджет»: выбери месяц стрелками и нажми на сумму плана. Изменится только этот месяц.</p>
+    <p style="margin:4px 0"><b>Особый месяц</b> (праздники, поездка) — меняется на вкладке «План»: выбери месяц стрелками и нажми на сумму плана. Изменится только этот месяц.</p>
     <p style="margin:4px 0">Не знаешь точно — ставь примерно. Через месяц учёта увидишь реальные цифры и поправишь.</p>
   </div></details>
   ${S.cfg.exp.map((c, ci) => `<details class="card"><summary>${esc(c.cat)} <span class="sub" style="float:right">${money(c.subs.reduce((a, s) => a + (+s.base || 0), 0))}</span></summary>
@@ -1681,7 +1654,7 @@ function renderMore() {
     <div class="grid2" style="margin:8px 0"><input class="in" id="ns${ci}" placeholder="Новая подкатегория"><button class="btn small" data-addsub="${ci}">+ Добавить</button></div></details>`).join('')}
   <div class="card"><div class="grid2" style="margin:8px 0"><input class="in" id="newCat" placeholder="Новая категория расходов"><button class="btn small" id="addCat">+ Категория</button></div></div>
   <h2>Карманы</h2>
-  <p class="muted">Название и тип каждого кармана. Какая категория в каком кармане — выбирается внутри категории выше. Подробно — «Бюджет → Карманы → Как работают карманы?».</p>
+  <p class="muted">Название и тип каждого кармана. Какая категория в каком кармане — выбирается внутри категории выше. Подробно — «План → Карманы → Как работают карманы?».</p>
   <div class="card">${pockets().map((p, i) => `<div class="row" style="display:grid;grid-template-columns:1fr 1fr auto;gap:8px">
     <input class="in" data-pk="${i}" data-k="name" value="${esc(p.name)}" ${p.linkSavings ? 'disabled' : ''}>
     <select class="in" data-pk="${i}" data-k="kind" ${p.linkSavings ? 'disabled' : ''}>${Object.entries(POCKET_KINDS).filter(([k]) => k !== 'goal' && (p.linkSavings || k !== 'protected')).map(([k, v]) => `<option value="${k}" ${k === p.kind ? 'selected' : ''}>${v.i} ${v.l}</option>`).join('')}</select>
@@ -2064,11 +2037,15 @@ async function init() {
   await Rates.load();
   if ((Rates.used().length || !Rates.data) && Rates.stale() && navigator.onLine !== false) Rates.refresh().then(() => { if (S.tab !== 'add') render(); }).catch(() => {});
   const t = today(); S.month = t < S.cfg.startDate ? mkey(S.cfg.startDate) : mkey(t);
-  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'add') { if (!financeOnly()) return plusMenu(); S.backTab = S.tab === 'add' ? null : S.tab; S.edit = null; S.draft = null; return setTab('add'); } setTab(b.dataset.tab === 'fin' ? 'overview' : b.dataset.tab); });
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+    if (b.dataset.tab !== 'add') { if (b.dataset.tab === 'budget' && !['plan', 'pay', 'pockets'].includes(S.btab)) S.btab = 'plan'; return setTab(b.dataset.tab); }
+    if (!financeOnly() && (S.tab === 'plan' || LIFE_TABS.includes(S.tab))) return plusMenu();
+    S.backTab = S.tab === 'add' ? null : S.tab; S.edit = null; S.draft = null; setTab('add');
+  });
   $('#mPrev').onclick = () => { S.month = mshift(S.month, -1); render(); };
   $('#mNext').onclick = () => { S.month = mshift(S.month, 1); render(); };
   applyMode();
-  if (financeOnly()) setTab('overview'); else render();
+  themeFromProfile(); setTab('overview');
   if (new URLSearchParams(location.search).get('add')) { history.replaceState(null, '', location.pathname); S.draft = null; setTab('add'); }
   Sync.mark(Sync.enabled() ? 'wait' : 'off');
   finAward().catch(() => {});

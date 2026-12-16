@@ -7,20 +7,21 @@
    Подключается последним. */
 
 // ---------- Сворачиваемые блоки ----------
-const FOLD_TABS = ['today', 'overview', 'analytics', 'budget', 'more', 'char', 'report', 'plan'];
+const FOLD_TABS = ['today', 'overview', 'analytics', 'budget', 'goals', 'more', 'char', 'report', 'plan'];
 // что открыто по умолчанию (пока человек сам не открыл/закрыл)
 const FOLD_OPEN = {
   today: t => !/^(Шкалы|Деньги)/.test(t),
   overview: t => /^Внимание/.test(t),
   analytics: t => /^Итоги/.test(t),
   budget: (t, i) => i === 0,
+  goals: () => true,
   char: (t, i) => i === 0,
   more: () => false,
   report: () => true,
   plan: () => true,
 };
 const foldState = { get() { try { return JSON.parse(localStorage.getItem('zhizn-folds') || '{}'); } catch (e) { return {}; } }, set(k, v) { try { const s = this.get(); s[k] = v; localStorage.setItem('zhizn-folds', JSON.stringify(s)); } catch (e) {} } };
-const foldKey = (tab, h) => tab + ':' + (S.tab === 'budget' ? (S.btab || 'pockets') + ':' : S.tab === 'char' ? (S.charSeg || 'card') + ':' : '') + h.textContent.split('·')[0].replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 40);
+const foldKey = (tab, h) => tab + ':' + (S.tab === 'budget' ? (S.btab || 'plan') + ':' : S.tab === 'char' ? (S.charSeg || 'card') + ':' : '') + h.textContent.split('·')[0].replace(/[^\p{L}\p{N} ]/gu, '').trim().slice(0, 40);
 let folding = false;
 function autoFold() {
   const view = $('#view'); if (!view || !FOLD_TABS.includes(S.tab)) return;

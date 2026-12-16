@@ -83,7 +83,7 @@ document.addEventListener('click', async e => {
 // ---------- Синхронизация: предупреждение ----------
 function syncWarn() {
   if (!live().length) return null;
-  if (!Sync.enabled()) return ['warn', '⚠ Синхронизация выключена — данные только на этом устройстве. «Ещё → Данные»', 'sync'];
+  if (!Sync.enabled()) return ['warn', '⚠ Синхронизация выключена — данные только на этом устройстве. «Настройки → Данные»', 'sync'];
   const st = Sync.state();
   if (st.last && Date.now() - st.last > 3 * 864e5) return ['warn', `⚠ Нет синхронизации с ${new Date(st.last).toLocaleDateString('ru-RU')} — нажми ☁ вверху`, 'sync'];
   return null;
