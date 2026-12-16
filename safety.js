@@ -77,7 +77,7 @@ function monthCloseHtml() {
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-close]'); if (!el) return;
   const M = el.dataset.close; S.cfg.closed = { ...(S.cfg.closed || {}), [M]: { at: today(), ...monthSums(M) } };
-  await saveCfg(); toast('🔒 Месяц закрыт'); render();
+  await saveCfg(); toast('🔒 Месяц закрыт'); render(); finAward().catch(() => {});
 });
 
 // ---------- Синхронизация: предупреждение ----------
