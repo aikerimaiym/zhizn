@@ -212,7 +212,7 @@ function bindLevelDay(t) {
   if ($('#lvlPlan')) $('#lvlPlan').onclick = async () => { const lv = $('#lvlPlan').dataset.lv, date = $('#lvlDate').value; if (!date || date < t) { toast('Выбери дату не раньше сегодня'); return; } const cards = pickCards(+lv); if (!cards.length) { toast('Нет карточек — добавь их в «Персонаж → Награды»'); return; } await putKey('lvl', lv, { date, cards, opened: {} });
     for (let k = 2; k < +lv; k++) if (!L.lvl[k]) L.lvl[k] = { skip: true, merged: +lv, updatedAt: Date.now(), device: DEVICE };   // несколько уровней сразу — один праздник
     await saveLife(); toast(`🎉 День уровня ${lv}: ${dRu2(date)}`); rr(); };
-  if ($('#lvlSkip')) $('#lvlSkip').onclick = async () => { if (!confirm('Пропустить праздник за эти уровни?')) return; for (const lv of $('#lvlSkip').dataset.lv.split(',')) L.lvl[lv] = { skip: true, updatedAt: Date.now(), device: DEVICE }; await saveLife(); rr(); };
+  if ($('#lvlSkip')) $('#lvlSkip').onclick = async () => { if (!await ask('Пропустить праздник за эти уровни?')) return; for (const lv of $('#lvlSkip').dataset.lv.split(',')) L.lvl[lv] = { skip: true, updatedAt: Date.now(), device: DEVICE }; await saveLife(); rr(); };
   document.querySelectorAll('[data-env]').forEach(b => b.onclick = async () => { const [lv, id] = b.dataset.env.split('|'), x = JSON.parse(JSON.stringify(L.lvl[lv])); x.opened = x.opened || {}; x.opened[id] = true; await putKey('lvl', lv, x); rr(); });
 }
 
@@ -238,10 +238,10 @@ function bindSkills() {
   document.querySelectorAll('[data-sladd]').forEach(b => b.onclick = async () => { const id = b.dataset.sladd, m = Math.round(num(document.querySelector(`[data-slmin="${id}"]`).value)); if (!(m > 0)) return; await putRec('skillLog', { id: lid(), skill: id, date: today(), min: m }); toast(`+${Math.round(m / 6)} к навыку`); rer(); });
   document.querySelectorAll('[data-sktrs]').forEach(el => el.onchange = () => { sk(el.dataset.sktrs).trs = list(el.value); sv(); });
   document.querySelectorAll('[data-skwords]').forEach(el => el.onchange = () => { sk(el.dataset.skwords).words = list(el.value); sv(); });
-  document.querySelectorAll('[data-skdel]').forEach(b => b.onclick = () => { const s = sk(b.dataset.skdel); if (confirm(`Удалить навык «${s.name}»?`)) { G.skills.splice(G.skills.indexOf(s), 1); sv(); } });
+  document.querySelectorAll('[data-skdel]').forEach(b => b.onclick = async () => { const s = sk(b.dataset.skdel); if (await ask(`Удалить навык «${s.name}»?`)) { G.skills.splice(G.skills.indexOf(s), 1); sv(); } });
   $('#skAdd').onclick = () => { const n = $('#skName').value.trim(); if (!n) return; G.skills.push({ id: 'k' + lid(), name: n, icon: $('#skIcon').value.trim() || '🔹', trs: [], words: list($('#skWords').value) }); sv(); };
   document.querySelectorAll('[data-tmain]').forEach(b => b.onclick = () => { G.title = G.titles[+b.dataset.tmain].name; sv(); });
-  document.querySelectorAll('[data-tdel]').forEach(b => b.onclick = () => { if (confirm('Удалить звание?')) { G.titles.splice(+b.dataset.tdel, 1); sv(); } });
+  document.querySelectorAll('[data-tdel]').forEach(b => b.onclick = async () => { if (await ask('Удалить звание?')) { G.titles.splice(+b.dataset.tdel, 1); sv(); } });
   $('#tiAdd').onclick = () => {
     const n = $('#tiName').value.trim(); if (!n) return;
     const req = $('#tiReq').value.split('\n').map(l => l.split('=')).filter(p => p.length === 2).map(([a, b]) => { const s = G.skills.find(z => z.name.toLowerCase() === a.trim().toLowerCase()); return s ? { skill: s.id, level: Math.max(1, Math.round(num(b))) } : null; });
@@ -273,17 +273,17 @@ function bindRewards() {
     const r = G.rewards[+b.dataset.rbuy], sb = starsBalance(), M = mkey(today());
     if (sb.bal < r.stars) { toast(`Не хватает ⭐: нужно ${r.stars}, есть ${sb.bal}`); return; }
     if (r.money && fundSpent(M) + r.money > (+F.limit || 0)) { toast(`Фонд радости в этом месяце: осталось ${money(Math.max(0, (+F.limit || 0) - fundSpent(M)))}`); return; }
-    if (!confirm(`Взять «${r.name}» за ${r.stars} ⭐${r.money ? ` и записать трату ${money(r.money)} (${F.cat} → ${F.sub}, ${F.account})` : ''}?`)) return;
+    if (!await ask(`Взять «${r.name}» за ${r.stars} ⭐${r.money ? ` и записать трату ${money(r.money)} (${F.cat} → ${F.sub}, ${F.account})` : ''}?`)) return;
     try { const opId = r.money ? await addFundExpense(r.money, 'награда: ' + r.name) : ''; await putRec('buys', { id: lid(), rid: r.id, name: r.name, date: today(), stars: r.stars, money: r.money || 0, opId }); toast(`🎁 ${r.name} — наслаждайся!`); rer(); }
     catch (e) { toast('⚠ ' + e.message); }
   });
-  document.querySelectorAll('[data-rdel]').forEach(b => b.onclick = () => { if (confirm('Убрать награду из каталога?')) { G.rewards.splice(+b.dataset.rdel, 1); sv(); } });
+  document.querySelectorAll('[data-rdel]').forEach(b => b.onclick = async () => { if (await ask('Убрать награду из каталога?')) { G.rewards.splice(+b.dataset.rdel, 1); sv(); } });
   $('#rwAdd').onclick = () => { const n = $('#rwName').value.trim(); if (!n) return; G.rewards.push({ id: 'r' + lid(), name: n, icon: $('#rwIcon').value.trim() || '🎁', stars: Math.max(1, Math.round(num($('#rwStars').value)) || 20), money: num($('#rwMoney').value) }); sv(); };
   $('#fdLim').onchange = e => { F.limit = Math.max(0, num(e.target.value)); sv(); };
   $('#fdCat').onchange = e => { F.cat = e.target.value; F.sub = ''; sv(); };
   $('#fdSub').onchange = e => { F.sub = e.target.value; sv(); };
   $('#fdAcc').onchange = e => { F.account = e.target.value; sv(); };
-  document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = () => { if (confirm('Удалить карточку?')) { G.cards.splice(+b.dataset.cdel, 1); sv(); } });
+  document.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { if (await ask('Удалить карточку?')) { G.cards.splice(+b.dataset.cdel, 1); sv(); } });
   $('#cdAdd').onclick = () => { const n = $('#cdName').value.trim(); if (!n) return; const m = n.match(/^(\p{Extended_Pictographic})\s*(.+)$/u); G.cards.push({ id: 'k' + lid(), name: m ? m[2] : n, icon: m ? m[1] : '🎁', money: num($('#cdMoney').value) }); sv(); };
 }
 function charGauges() {
@@ -302,7 +302,7 @@ function bindGauges() {
   document.querySelectorAll('[data-gdrop]').forEach(el => el.onchange = () => { G.gauges[+el.dataset.gdrop].drop = Math.max(0, Math.round(num(el.value))); sv(); });
   document.querySelectorAll('[data-grule]').forEach(el => el.onchange = () => { const [i, k] = el.dataset.grule.split('|'); G.gauges[+i].rules[+k].pts = Math.max(0, Math.round(num(el.value))); sv(); });
   $('#ngAdd').onclick = () => { const n = $('#ngName').value.trim(); if (!n) return; G.gauges.push({ id: 'g' + lid(), name: n, icon: $('#ngIcon').value.trim() || '◆', drop: Math.round(num($('#ngDrop').value)) || 15, rules: [{ t: 'manual', pts: Math.round(num($('#ngPts').value)) || 15, label: n.toLowerCase() }] }); sv(); };
-  document.querySelectorAll('[data-bfdel]').forEach(b => b.onclick = () => { if (confirm('Удалить бафф?')) { G.buffs.splice(+b.dataset.bfdel, 1); sv(); } });
+  document.querySelectorAll('[data-bfdel]').forEach(b => b.onclick = async () => { if (await ask('Удалить бафф?')) { G.buffs.splice(+b.dataset.bfdel, 1); sv(); } });
 }
 // Аватар — блок в «Карточке»
 function avatarSettings() {

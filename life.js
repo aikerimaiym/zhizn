@@ -330,7 +330,7 @@ function bindPlan(seg) {
     document.querySelectorAll('[data-pday]').forEach(b => b.onclick = () => { S.planDay = +b.dataset.pday; S.blkEdit = null; renderPlan(); });
     document.querySelectorAll('[data-bday]').forEach(b => b.onclick = () => b.classList.toggle('on'));
     document.querySelectorAll('[data-bedit]').forEach(b => b.onclick = () => { S.blkEdit = b.dataset.bedit; renderPlan(); $('#blkForm').scrollIntoView({ block: 'center' }); });
-    document.querySelectorAll('[data-bdel]').forEach(b => b.onclick = async () => { const bl = blocks().find(x => x.id === b.dataset.bdel); if (!confirm(`Удалить «${bl.title}»${bl.days.length > 1 ? ' из всех дней (' + bl.days.map(k => WD[k]).join(', ') + ')' : ''}?`)) return; const arr = blocks(); arr.splice(arr.indexOf(bl), 1); await saveLifeCfg(); renderPlan(); });
+    document.querySelectorAll('[data-bdel]').forEach(b => b.onclick = async () => { const bl = blocks().find(x => x.id === b.dataset.bdel); if (!await ask(`Удалить «${bl.title}»${bl.days.length > 1 ? ' из всех дней (' + bl.days.map(k => WD[k]).join(', ') + ')' : ''}?`)) return; const arr = blocks(); arr.splice(arr.indexOf(bl), 1); await saveLifeCfg(); renderPlan(); });
     if ($('#bCancel')) $('#bCancel').onclick = () => { S.blkEdit = null; renderPlan(); };
     $('#bSave').onclick = async () => {
       const from = $('#bFrom').value, to = $('#bTo').value, title = $('#bTitle').value.trim(), days = [...document.querySelectorAll('[data-bday].on')].map(b => +b.dataset.bday);
@@ -345,7 +345,7 @@ function bindPlan(seg) {
       const f = e.target.files[0]; if (!f) return;
       try {
         const data = JSON.parse(await f.text()); if (data.app !== 'zhizn-life') throw new Error('это не файл шаблона');
-        if (!confirm(`Загрузить шаблон «${data.title || f.name}»? Текущее расписание${data.trackers ? ', трекеры' : ''}${data.reportFields ? ' и поля отчёта' : ''} заменятся.`)) return;
+        if (!await ask(`Загрузить шаблон «${data.title || f.name}»? Текущее расписание${data.trackers ? ', трекеры' : ''}${data.reportFields ? ' и поля отчёта' : ''} заменятся.`)) return;
         for (const k of ['week', 'periods', 'trackers', 'reportFields']) if (Array.isArray(data[k])) L[k] = data[k];
         if (data.name !== undefined) L.name = data.name;
         await saveLifeCfg(); toast('Шаблон загружен ✓'); renderPlan();
@@ -355,11 +355,11 @@ function bindPlan(seg) {
     $('#tAdd').onclick = async () => { const title = $('#tTitle').value.trim(); if (!title) return; await putTask({ id: lid(), title, date: $('#tDate').value || '', time: $('#tTime').value || '', done: false, createdAt: Date.now() }); toast('Дело добавлено'); renderPlan(); };
     document.querySelectorAll('[data-ptask]').forEach(el => el.onchange = () => { const x = liveTasks().find(z => z.id === el.dataset.ptask); putTask({ ...x, done: el.checked, doneAt: el.checked ? today() : '' }).then(renderPlan); });
     document.querySelectorAll('[data-pmove]').forEach(el => el.onclick = () => { const x = liveTasks().find(z => z.id === el.dataset.pmove); putTask({ ...x, date: dAdd(x.date && x.date > today() ? x.date : today(), 1) }).then(renderPlan); });
-    document.querySelectorAll('[data-pdel]').forEach(el => el.onclick = () => { const x = liveTasks().find(z => z.id === el.dataset.pdel); if (confirm(`Удалить «${x.title}»?`)) putTask({ ...x, deleted: true }).then(renderPlan); });
+    document.querySelectorAll('[data-pdel]').forEach(el => el.onclick = async () => { const x = liveTasks().find(z => z.id === el.dataset.pdel); if (await ask(`Удалить «${x.title}»?`)) putTask({ ...x, deleted: true }).then(renderPlan); });
   } else {
     document.querySelectorAll('[data-peredit]').forEach(b => b.onclick = () => { S.perEdit = b.dataset.peredit; renderPlan(); });
     document.querySelectorAll('[data-perweek]').forEach(b => b.onclick = () => { S.planSeg = 'week'; S.planSet = b.dataset.perweek; renderPlan(); });
-    document.querySelectorAll('[data-perdel]').forEach(b => b.onclick = async () => { const p = L.periods.find(x => x.id === b.dataset.perdel); if (!confirm(`Удалить период «${p.name}» и его расписание?`)) return; L.periods.splice(L.periods.indexOf(p), 1); if (S.planSet === p.id) S.planSet = ''; await saveLifeCfg(); renderPlan(); });
+    document.querySelectorAll('[data-perdel]').forEach(b => b.onclick = async () => { const p = L.periods.find(x => x.id === b.dataset.perdel); if (!await ask(`Удалить период «${p.name}» и его расписание?`)) return; L.periods.splice(L.periods.indexOf(p), 1); if (S.planSet === p.id) S.planSet = ''; await saveLifeCfg(); renderPlan(); });
     if ($('#pCancel')) $('#pCancel').onclick = () => { S.perEdit = null; renderPlan(); };
     $('#pSave').onclick = async () => {
       const name = $('#pName').value.trim(), from = $('#pFrom').value, to = $('#pTo').value;
@@ -397,11 +397,11 @@ function renderLifeSet() {
   document.querySelectorAll('[data-trgoal]').forEach(el => el.onchange = () => { const x = L.trackers[+el.dataset.trgoal]; x.goal = x.kind === 'sleep' ? el.value : Math.max(0, Math.round(num(el.value))); sv(); });
   document.querySelectorAll('[data-tropt]').forEach(el => el.onchange = () => { L.trackers[+el.dataset.tropt].options = el.value.split(',').map(s => s.trim()).filter(Boolean); sv(); });
   document.querySelectorAll('[data-trup]').forEach(el => el.onclick = () => { const i = +el.dataset.trup; [L.trackers[i - 1], L.trackers[i]] = [L.trackers[i], L.trackers[i - 1]]; sv(); });
-  document.querySelectorAll('[data-trdel]').forEach(el => el.onclick = () => { const x = L.trackers[+el.dataset.trdel]; if (!confirm(`Удалить трекер «${x.name}»? Старые отметки останутся в днях, но не будут показываться. Можно просто выключить галочкой.`)) return; L.trackers.splice(+el.dataset.trdel, 1); sv(); });
+  document.querySelectorAll('[data-trdel]').forEach(el => el.onclick = async () => { const x = L.trackers[+el.dataset.trdel]; if (!await ask(`Удалить трекер «${x.name}»? Старые отметки останутся в днях, но не будут показываться. Можно просто выключить галочкой.`)) return; L.trackers.splice(+el.dataset.trdel, 1); sv(); });
   $('#ntAdd').onclick = () => { const name = $('#ntName').value.trim(); if (!name) return; const kind = $('#ntKind').value; L.trackers.push({ id: 'u' + lid(), name, icon: $('#ntIcon').value.trim() || '✨', kind, goal: ['count', 'minutes', 'number'].includes(kind) ? 1 : undefined, options: ['choice', 'checks'].includes(kind) ? ['Да'] : undefined, on: true, streak: kind !== 'scale5' }); sv(); };
   document.querySelectorAll('[data-rflabel]').forEach(el => el.onchange = () => { L.reportFields[+el.dataset.rflabel].label = el.value.trim() || L.reportFields[+el.dataset.rflabel].label; sv(); });
   document.querySelectorAll('[data-rfup]').forEach(el => el.onclick = () => { const i = +el.dataset.rfup; [L.reportFields[i - 1], L.reportFields[i]] = [L.reportFields[i], L.reportFields[i - 1]]; sv(); });
-  document.querySelectorAll('[data-rfdel]').forEach(el => el.onclick = () => { const f = L.reportFields[+el.dataset.rfdel]; if (!confirm(`Убрать поле «${f.label}»? Уже написанное в старых отчётах не удалится.`)) return; L.reportFields.splice(+el.dataset.rfdel, 1); sv(); });
+  document.querySelectorAll('[data-rfdel]').forEach(el => el.onclick = async () => { const f = L.reportFields[+el.dataset.rfdel]; if (!await ask(`Убрать поле «${f.label}»? Уже написанное в старых отчётах не удалится.`)) return; L.reportFields.splice(+el.dataset.rfdel, 1); sv(); });
   $('#nrfAdd').onclick = () => { const v = $('#nrf').value.trim(); if (!v) return; L.reportFields.push({ id: 'f' + lid(), label: v }); sv(); };
 }
 

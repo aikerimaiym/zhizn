@@ -50,7 +50,20 @@ function fmt(n, code) {
 }
 const money = n => fmt(n, baseCur());                                   // суммы в основной валюте
 // Ввод чисел: понимает пробелы и запятую («1 234,56»)
-const num = s => { const v = parseFloat(String(s ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? r2(v) : 0; };
+// «1200+350», «3×450» → результат; если это не выражение — null
+function calcValue(s) {
+  const t = String(s ?? '').replace(/\s/g, '').replace(/,/g, '.').replace(/[×xх]/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-');
+  if (!/^\d+(\.\d+)?([+\-*/]\d+(\.\d+)?)+$/.test(t)) return null;
+  const terms = t.match(/[+-]?[^+-]+/g);   // сначала слагаемые, внутри — умножение и деление
+  const sum = terms.reduce((acc, term) => {
+    const sign = term[0] === '-' ? -1 : 1, parts = term.replace(/^[+-]/, '').split(/([*/])/);
+    let v = +parts[0];
+    for (let i = 1; i < parts.length; i += 2) v = parts[i] === '*' ? v * +parts[i + 1] : v / +parts[i + 1];
+    return acc + sign * v;
+  }, 0);
+  return isFinite(sum) ? r2(sum) : null;
+}
+const num = s => { const c = calcValue(s); if (c !== null) return c; const v = parseFloat(String(s ?? '').replace(/\s/g, '').replace(',', '.')); return isFinite(v) ? r2(v) : 0; };
 const pct = x => (x === null || !isFinite(x)) ? '–' : Math.round(x * 100) + '%';
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
 const mkey = date => (date || '').slice(0, 7);
@@ -667,6 +680,7 @@ function renderCapital() {
       <div><label class="f">День платежа</label><input class="in" id="dDay" inputmode="numeric" value="${ed ? ed.day || '' : ''}" placeholder="1–31"></div></div>
     <div class="grid2"><div><label class="f">Ставка, % годовых</label><input class="in" id="dRate" inputmode="decimal" value="${ed ? ed.rate || '' : ''}" placeholder="${kind === 'installment' ? '0 — рассрочка' : 'из договора'}"></div>
       <div><label class="f">Платить со счёта</label><select class="in" id="dAcc">${accOpts(ed ? ed.account : (openAccs()[0] || {}).name)}</select></div></div>`}
+    ${kind === 'installment' || kind === 'credit' ? `<label class="f">Лимит <span class="muted">(для кредитки или Kaspi Red — это не твои деньги)</span></label><input class="in" id="dLimit" inputmode="decimal" value="${ed ? ed.limit || '' : ''}">` : ''}
     <div class="err" id="dErr"></div>
     <button class="btn" id="dSave">${ed ? 'Сохранить' : '+ Добавить'}</button>
     ${ed ? '<button class="btn light" id="dCancel">Отмена</button><button class="btn danger" id="dDel">Удалить (в архив)</button>' : ''}
@@ -695,19 +709,20 @@ function renderCapital() {
     if (!(bal >= 0) || $('#dBal').value.trim() === '') return ($('#dErr').textContent = '⚠ Укажи остаток');
     const rec = { ...(ed || {}), kind, name, person: $('#dPerson').value, balance: bal, balanceDate: date, balanceSetAt: Date.now() };
     if (kind !== 'lent') Object.assign(rec, { monthly: num($('#dMonthly').value), day: Math.min(31, Math.max(0, Math.round(num($('#dDay').value)))) || null, rate: num($('#dRate').value), account: $('#dAcc').value });
+    if ($('#dLimit')) rec.limit = num($('#dLimit').value);
     const list = (S.cfg.debts || []).slice();
     if (ed) list[list.findIndex(d => d.id === ed.id)] = rec; else list.push({ ...rec, id: uid().slice(0, 8) });
     S.cfg.debts = list; S.debtEdit = null; await saveCfg(); toast(ed ? 'Долг обновлён' : 'Долг добавлен'); renderCapital();
   };
   if ($('#dCancel')) $('#dCancel').onclick = () => { S.debtEdit = null; renderCapital(); };
-  if ($('#dDel')) $('#dDel').onclick = async () => { if (!confirm('Убрать «' + ed.name + '» в архив? Операции останутся.')) return; S.cfg.debts = S.cfg.debts.map(d => d.id === ed.id ? { ...d, archived: true } : d); S.debtEdit = null; await saveCfg(); renderCapital(); };
+  if ($('#dDel')) $('#dDel').onclick = async () => { if (!await ask('Убрать «' + ed.name + '» в архив? Операции останутся.')) return; S.cfg.debts = S.cfg.debts.map(d => d.id === ed.id ? { ...d, archived: true } : d); S.debtEdit = null; await saveCfg(); renderCapital(); };
   document.querySelectorAll('[data-dedit]').forEach(b => b.onclick = () => { S.debtEdit = b.dataset.dedit; renderCapital(); setTimeout(() => $('#dName').scrollIntoView({ block: 'center' }), 50); });
   document.querySelectorAll('[data-dover]').forEach(b => b.onclick = async () => {
     const [id, how] = b.dataset.dover.split('|'), d = debts().find(x => x.id === id), extra = debtOver(d), last = lastReturnOp(d);
     if (!d || !extra || !last) return;
     if (last.amount - extra <= 0) { toast('Не нашла, какую операцию разделить — поправь вручную в «Истории»'); return; }
     const label = { help: 'Помощь (подарок)', owe: 'Заём получен — теперь ты должна', gift: 'Подарок (расход «Подарки и праздники»)', lend: 'Заём выдан — теперь должны тебе' }[how];
-    if (!confirm(`Разделить «${last.type}» на ${money(last.amount)} от ${dRu(last.date)}:\n• ${money(last.amount - extra)} — возврат долга\n• ${money(extra)} — ${label}?`)) return;
+    if (!await ask(`Разделить «${last.type}» на ${money(last.amount)} от ${dRu(last.date)}:\n• ${money(last.amount - extra)} — возврат долга\n• ${money(extra)} — ${label}?`)) return;
     const now = Date.now();
     const i = S.ops.findIndex(x => x.id === last.id); S.ops[i] = { ...last, amount: r2(last.amount - extra), updatedAt: now, device: DEVICE }; await DB.put(S.ops[i]);
     const base = { id: uid(), date: last.date, account: last.account, amount: extra, person: last.person || d.person || '', to: '', comment: 'сверх возврата долга', rate: last.rate || 0, amountTo: 0, cat: '', sub: '', createdAt: now, updatedAt: now, device: DEVICE, deleted: false };
@@ -734,9 +749,11 @@ function renderCapital() {
     S.cfg.assets = list; S.assetEdit = null; await saveCfg(); toast('Имущество сохранено'); renderCapital();
   };
   if ($('#aCancel')) $('#aCancel').onclick = () => { S.assetEdit = null; renderCapital(); };
-  if ($('#aDel')) $('#aDel').onclick = async () => { if (!confirm('Удалить «' + ae.name + '»?')) return; S.cfg.assets = assets().filter(a => a.id !== ae.id); S.assetEdit = null; await saveCfg(); renderCapital(); };
+  if ($('#aDel')) $('#aDel').onclick = async () => { if (!await ask('Удалить «' + ae.name + '»?')) return; S.cfg.assets = assets().filter(a => a.id !== ae.id); S.assetEdit = null; await saveCfg(); renderCapital(); };
   document.querySelectorAll('[data-aedit]').forEach(b => b.onclick = () => { S.assetEdit = b.dataset.aedit; renderCapital(); setTimeout(() => $('#aName').scrollIntoView({ block: 'center' }), 50); });
 }
+// лимит общий на все долги одному банку
+const limitUsed = d => r2(debts().filter(x => !isLent(x) && (x.id === d.id || (d.person && x.person === d.person))).reduce((s, x) => s + debtBalance(x), 0));
 function debtCard(i) {
   const d = i.d, lent = isLent(d);
   const info = lent ? `должны мне${d.person ? ' · ' + esc(d.person) : ''}`
@@ -745,6 +762,7 @@ function debtCard(i) {
   return `<div class="card" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${DEBT_KINDS[d.kind].split(' ')[0]} ${esc(d.name)}</b><b class="${lent ? 'pos' : 'neg'}">${money(i.rest)}</b></div>
     <div class="bar"><i style="width:${paid * 100}%;background:var(--greenInk)"></i></div>
     <div class="sub" style="margin-top:4px">${i.done ? (lent ? '🎉 вернули полностью' : '🎉 погашен') : info}</div>
+    ${+d.limit > 0 ? `<div class="sub">Лимит: использовано ${money(limitUsed(d))} из ${money(d.limit)} · свободно ${money(Math.max(0, d.limit - limitUsed(d)))}</div>` : ''}
     ${debtOver(d) > 0 ? `<div class="warn" style="margin-top:6px">${lent ? `Вернули на <b>${money(debtOver(d))}</b> больше, чем были должны.` : `Ты вернула на <b>${money(debtOver(d))}</b> больше своего долга.`} Что это за деньги?
       <div>${lent ? `<button class="btn small" data-dover="${d.id}|help" style="margin:6px 4px 0 0">🎁 Подарок / помощь</button><button class="btn small light" data-dover="${d.id}|owe" style="margin:6px 0 0">Теперь я должна вернуть</button>`
         : `<button class="btn small" data-dover="${d.id}|gift" style="margin:6px 4px 0 0">Это мой подарок (расход)</button><button class="btn small light" data-dover="${d.id}|lend" style="margin:6px 0 0">Теперь должны мне</button>`}</div></div>` : ''}
@@ -1033,7 +1051,7 @@ function renderHistory() {
     for (const x of (grp || [o]).slice().sort((a, y) => String(a.createdAt).localeCompare(String(y.createdAt)))) Object.assign(rest, after[x.id]);
     const restKeys = Object.keys(rest);
     const restHtml = restKeys.map(n => `<div class="sub">остаток${restKeys.length > 1 ? ' ' + esc(n) : ''}: ${fmt(rest[n], curOf(n))}</div>`).join('');
-    html += `<div class="row" data-id="${o.id}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${esc(what)}</div><div class="sub">${esc(o.refund ? 'Возврат покупки' : o.type)} · ${esc(grp && gByAcc ? grp.map(x => x.account).join(' + ') : o.account)}${o.comment ? ' · ' + esc(o.comment) : ''}${err ? ' · <span class="neg">⚠ ' + esc(err) + '</span>' : ''}</div></div><div style="text-align:right;white-space:nowrap"><b class="${o.refund ? 'pos' : T && !T.to ? (T.sign > 0 ? 'pos' : 'neg') : ''}">${amt}</b>${eq}${restHtml}</div></div>`;
+    html += `<div class="row" data-id="${o.id}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${esc(what)}</div><div class="sub">${o.origCur ? esc(fmt(o.origAmount, o.origCur)) + ' · ' : ''}${esc(o.refund ? 'Возврат покупки' : o.type)} · ${esc(grp && gByAcc ? grp.map(x => x.account).join(' + ') : o.account)}${o.comment ? ' · ' + esc(o.comment) : ''}${err ? ' · <span class="neg">⚠ ' + esc(err) + '</span>' : ''}</div></div><div style="text-align:right;white-space:nowrap"><b class="${o.refund ? 'pos' : T && !T.to ? (T.sign > 0 ? 'pos' : 'neg') : ''}">${amt}</b>${eq}${restHtml}</div></div>`;
   }
   if (day) html += '</div>';
   $('#view').innerHTML = html;
@@ -1052,6 +1070,7 @@ function renderAdd() {
   if (!S.draft) S.draft = newDraft();
   const d = S.draft;
   if (d.refund && d.type === 'Расход') { d.type = 'Возврат покупки'; d.amount = String(Math.abs(+d.amount)); delete d.refund; }
+  curInit(d);
   const T = TYPE[d.type];
   // форма открывается впервые или только перерисовывается (выбрали категорию, человека, счёт)
   const fresh = !$('#amount');
@@ -1070,11 +1089,12 @@ function renderAdd() {
     <div class="muted" id="fxRate" style="margin-top:4px"></div>` : '';
   $('#view').innerHTML = `
   <h2>${S.edit ? 'Правка операции' : 'Новая операция'}</h2>
-  ${S.edit ? '' : quickRow()}
+  ${S.edit ? '' : quickRow()}${debtRow(d)}
   <div class="seg">${TYPES.slice(0, 4).map(x => `<button class="chip ${x.t === d.type ? 'on' : ''}" data-type="${x.t}">${x.t === 'Перевод между счетами' ? 'Перевод' : x.t}</button>`).join('')}
     <select class="chip" id="moreType" style="padding:6px 10px"><option value="">Ещё…</option>${TYPES.slice(4).map(x => `<option ${x.t === d.type ? 'selected' : ''}>${x.t}</option>`).join('')}</select></div>
   <div class="muted" style="margin-top:6px">${esc(T.hint)}</div>
-  <input class="amount" id="amount" inputmode="decimal" placeholder="0 ${esc(isMetal(cFrom) ? 'г' : symFrom)}" value="${d.amount}">
+  <input class="amount" id="amount" inputmode="decimal" placeholder="0 ${esc(isMetal(cFrom) ? 'г' : d.cur ? CUR[d.cur].sym : symFrom)}" value="${esc(d.amount)}">
+  ${curRowHtml(d)}
   <label class="f">Где или что <span class="muted">(необязательно — по нему приложение само подберёт категорию)</span></label>
   <input class="in" id="comment" list="cmtList" autocomplete="off" value="${esc(d.comment)}" placeholder="Магнум, кофе, такси…"><datalist id="cmtList">${commentList().map(c => `<option value="${esc(c)}">`).join('')}</datalist>
   ${S.autoHint ? `<div class="muted" style="margin-top:4px">✨ ${esc(S.autoHint)}</div>` : ''}
@@ -1084,6 +1104,7 @@ function renderAdd() {
   ${T.person ? `<label class="f">Человек</label><div class="seg">${S.cfg.people.map(p => `<button class="chip ${p.name === d.person ? 'on' : ''}" data-person="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div>` : ''}
   ${payLinkRow(d)}
   ${debtLinkRow(d)}
+  ${dstRowHtml(d)}
   <div class="grid2"><div ${d.split === 'acc' ? 'style="display:none"' : ''}><label class="f">${T.to ? 'Со счёта' : 'Счёт'}</label><select class="in" id="account">${accOpts}</select></div>
     <div><label class="f">Дата</label><input class="in" type="date" id="date" value="${d.date}"></div></div>
   ${T.to ? `<label class="f">На счёт</label><select class="in" id="to"><option value="">—</option>${S.cfg.accounts.filter(a => !a.closed || a.name === d.to).map(a => `<option value="${esc(a.name)}" ${a.name === d.to ? 'selected' : ''}>${esc(a.name)}${accCur(a) !== baseCur() ? ' · ' + accCur(a) : ''}</option>`).join('')}</select>` : ''}
@@ -1093,8 +1114,9 @@ function renderAdd() {
   <button class="btn" id="save">${S.edit ? 'Сохранить изменения' : 'Сохранить'}</button>
   ${S.edit ? `${S.editGroup ? '' : '<button class="btn light" id="repeat">↺ Повторить сегодня (новая операция)</button>'}<button class="btn danger" id="del">${S.editGroup ? 'Удалить весь чек' : 'Удалить операцию'}</button>` : ''}
   <button class="btn light" id="cancel">Отмена</button>`;
-  const sync = () => { d.amount = $('#amount').value; d.account = $('#account').value; d.date = $('#date').value; d.comment = $('#comment').value; if ($('#to')) d.to = $('#to').value; if ($('#amountTo')) d.amountTo = $('#amountTo').value; if ($('#rate')) d.rate = $('#rate').value; syncSplit(d); };
-  bindSplit(d, sync);
+  const sync = () => { d.amount = $('#amount').value; d.account = $('#account').value; d.date = $('#date').value; d.comment = $('#comment').value; if ($('#to')) d.to = $('#to').value; if ($('#amountTo')) d.amountTo = $('#amountTo').value; if ($('#rate')) d.rate = $('#rate').value; if ($('#curRate')) { d.curRate = $('#curRate').value; d.charged = $('#charged').value; } if ($('#dst')) d.dst = $('#dst').value; syncSplit(d); };
+  bindSplit(d, sync); bindDebtRow(d, sync); bindCurRow(d, sync);
+  if ($('#textEntry')) $('#textEntry').onclick = textEntry;
   // Смена счёта меняет валюту → перерисовать (значок, курс, поле «получила»)
   $('#account').onchange = () => { sync(); d.rate = ''; renderAdd(); };
   if ($('#to')) $('#to').onchange = () => { sync(); renderAdd(); };
@@ -1123,7 +1145,7 @@ function renderAdd() {
     sync();
     const T2 = TYPE[d.type];
     if (d.split) return saveSplit(d);
-    const op = { ...d, amount: num(d.amount) }; const wantFav = !S.edit && d.fav; delete op.fav; delete op.split; delete op.parts; delete op.pays;
+    const op = { ...d, amount: num(d.amount) }; const wantFav = !S.edit && d.fav, dst = S.edit || !(d.type === 'Доход' || d.type === 'Помощь') ? '' : d.dst, shop = d.shop && d.type === 'Заём выдан'; delete op.dst; delete op.shop; delete op.fav; delete op.split; delete op.parts; delete op.pays;
     if (T2.virt) { op.type = 'Расход'; op.refund = true; }
     op.comment = (op.comment || '').trim();
     if (!T2.grp) { op.cat = ''; op.sub = ''; } if (!T2.person) op.person = ''; if (!T2.to) op.to = '';
@@ -1132,16 +1154,17 @@ function renderAdd() {
     const c0 = curOf(op.account);
     if (!T2.to && c0 !== baseCur()) { const rv = parseFloat(String(d.rate).replace(/\s/g, '').replace(',', '.')); if (!(rv > 0)) { $('#err').textContent = '⚠ Укажи курс (нет интернета — впиши вручную)'; return; } op.rate = rv; }
     else op.rate = 0;
+    const curErr = curApply(d, op); if (curErr) { $('#err').textContent = '⚠ ' + curErr; return; }
     if (op.refund) op.amount = -Math.abs(op.amount);
     const err = validate(op); if (err) { $('#err').textContent = '⚠ ' + err; return; }
-    const rule = depositRuleWarn(op); if (rule && !confirm(rule + '\n\nВсё равно сохранить?')) return;
+    const rule = depositRuleWarn(op); if (rule && !await ask(rule + '\n\nВсё равно сохранить?')) return;
     const now = Date.now();
     // такая же операция уже сохранена секунду назад (двойное нажатие, медленный телефон) — второй раз не записываем
     if (!S.edit && live().some(o => o.type === op.type && o.amount === op.amount && o.date === op.date && o.account === op.account && (o.cat || '') === (op.cat || '') && (o.comment || '') === (op.comment || '') && now - (o.createdAt || 0) < 8000)) { toast('Эта операция уже сохранена'); S.draft = null; setTab(S.backTab || 'overview'); return; }
     // Новый заём без выбранного долга — долг заводится сам (чтобы он сразу был виден в «Капитал»)
     if (!S.edit && (op.type === 'Заём выдан' || op.type === 'Заём получен') && !op.debtId) {
       const lentKind = op.type === 'Заём выдан', id = uid().slice(0, 8);
-      S.cfg.debts = [...(S.cfg.debts || []), { id, kind: lentKind ? 'lent' : 'loan', name: (lentKind ? 'Должен(на) мне: ' : 'Я должна: ') + op.person + ' (' + op.date.split('-').reverse().join('.') + ')', person: op.person, balance: 0, balanceDate: op.date, balanceSetAt: now - 1, monthly: 0, day: null, rate: 0, account: op.account }];
+      S.cfg.debts = [...(S.cfg.debts || []), { id, kind: lentKind ? 'lent' : 'loan', name: shop ? 'Вернуть мне: ' + op.person : (lentKind ? 'Должен(на) мне: ' : 'Я должна: ') + op.person + ' (' + op.date.split('-').reverse().join('.') + ')', person: op.person, balance: 0, balanceDate: op.date, balanceSetAt: now - 1, monthly: 0, day: null, rate: 0, account: op.account }];
       op.debtId = id; op._newDebt = id;
     }
     if (S.edit) { Object.assign(op, { id: S.edit, updatedAt: now, device: DEVICE }); const i = S.ops.findIndex(x => x.id === S.edit); op.createdAt = S.ops[i].createdAt; S.ops[i] = op; }
@@ -1149,7 +1172,9 @@ function renderAdd() {
     const newDebt = op._newDebt; delete op._newDebt;
     try { await DB.put(op); }
     catch (e) { if (newDebt) S.cfg.debts = S.cfg.debts.filter(x => x.id !== newDebt); if (!S.edit) S.ops.pop(); $('#err').textContent = '⚠ Не удалось сохранить: ' + e.message; return; }
-    if (newDebt) await saveCfg();
+    if (shop && op.debtId) S.cfg.shopDebt = op.debtId;
+    if (newDebt || shop) await saveCfg();
+    if (dst) await addPocketMoves([{ from: '', to: dst, amount: opBase(op) }], 'назначено при поступлении');
     if (wantFav) { const f = { id: uid().slice(0, 8), type: op.type, cat: op.cat, sub: op.sub, person: op.person, account: op.account, to: op.to, comment: op.comment, amount: op.amount };
       if (!(S.cfg.favs || []).some(x => quickKey(x) === quickKey(f))) { S.cfg.favs = [...(S.cfg.favs || []), f]; await saveCfg(); } }
     S.autoHint = '';
@@ -1158,11 +1183,11 @@ function renderAdd() {
     toast(afterSaveText(op));
     S.draft = null; const wasEdit = !!S.edit; S.edit = null;
     // Пришли деньги → сразу предложить разложить их по карманам
-    if (!wasEdit && (op.type === 'Доход' || op.type === 'Помощь') && suggestDistribution(S.month).items.length) { S.btab = 'pockets'; S.dist = true; setTab('budget'); return; }
+    if (!wasEdit && !dst && (op.type === 'Доход' || op.type === 'Помощь') && suggestDistribution(S.month).items.length) { S.btab = 'pockets'; S.dist = true; setTab('budget'); return; }
     const back = S.backTab; S.backTab = null; setTab(wasEdit ? 'history' : (back || 'overview'));
   };
   if ($('#del')) $('#del').onclick = async () => {
-    if (!confirm(S.editGroup ? 'Удалить весь чек (все его части)? Восстановить можно только из резервной копии.' : 'Удалить эту операцию? Её можно будет восстановить только из резервной копии.')) return;
+    if (!await ask(S.editGroup ? 'Удалить весь чек (все его части)? Восстановить можно только из резервной копии.' : 'Удалить эту операцию? Её можно будет восстановить только из резервной копии.')) return;
     const ids = S.editGroup ? live().filter(o => o.groupId === S.editGroup).map(o => o.id) : [S.edit];
     await softDelete(ids); Sync.soon();
     toast(S.editGroup ? 'Чек удалён' : 'Операция удалена'); S.draft = null; S.edit = null; S.editGroup = null; setTab('history');
@@ -1175,6 +1200,7 @@ function renderAdd() {
 // а в «Истории» и при правке чек выглядит одной записью.
 async function softDelete(ids) { const now = Date.now(); for (const id of ids) { const i = S.ops.findIndex(x => x.id === id); if (i < 0) continue; S.ops[i] = { ...S.ops[i], deleted: true, updatedAt: now, device: DEVICE }; await DB.put(S.ops[i]); } }
 function splitBlock(d) {
+  if (d.cur) return '';
   if (!d.split) return `<div class="seg" style="margin-top:8px"><button class="chip" id="splitCat">✂ Разделить чек по категориям</button><button class="chip" id="splitAcc">💳 Оплата с нескольких счетов</button></div>`;
   const total = num(d.amount), rows = d.split === 'cat' ? (d.parts || []) : (d.pays || []), used = r2(rows.reduce((a, r) => a + num(r.amount), 0)), left = r2(total - used);
   const catOpt = sel => S.cfg.exp.map(c => `<option ${c.cat === sel ? 'selected' : ''}>${esc(c.cat)}</option>`).join('');
@@ -1184,7 +1210,7 @@ function splitBlock(d) {
     ${rows.map((r, i) => d.split === 'cat'
       ? `<div class="sprow"><select class="in" data-spcat="${i}"><option value="">категория</option>${catOpt(r.cat)}</select><select class="in" data-spsub="${i}"><option value="">подкатегория</option>${subOpt(r.cat, r.sub)}</select><input class="in" inputmode="decimal" data-spamt="${i}" value="${esc(r.amount)}" placeholder="сумма"><button class="mini-btn" data-spdel="${i}">✕</button></div>`
       : `<div class="sprow acc"><select class="in" data-spacc="${i}"><option value="">счёт</option>${accOpt(r.account)}</select><input class="in" inputmode="decimal" data-spamt="${i}" value="${esc(r.amount)}" placeholder="сумма"><button class="mini-btn" data-spdel="${i}">✕</button></div>`).join('')}
-    <div class="mrow"><button class="mini-btn" id="spAdd">+ ещё ${d.split === 'cat' ? 'строка' : 'счёт'}</button><span class="${left ? 'neg' : 'pos'}" id="spLeft">${left ? (left > 0 ? 'Осталось распределить: ' : 'Больше суммы чека на ') + money(Math.abs(left)) : '✓ Сходится с суммой чека'}</span></div>
+    <div class="mrow"><button class="mini-btn" id="spAdd">+ ещё ${d.split === 'cat' ? 'строка' : 'счёт'}</button><button class="mini-btn" id="spRest">остаток</button><span class="${left ? 'neg' : 'pos'}" id="spLeft">${left ? (left > 0 ? 'Осталось распределить: ' : 'Больше суммы чека на ') + money(Math.abs(left)) : '✓ Сходится с суммой чека'}</span></div>
     ${d.split === 'acc' ? '<div class="muted">Только счета в основной валюте.</div>' : ''}</div>`;
 }
 function syncSplit(d) {
@@ -1200,6 +1226,7 @@ function bindSplit(d, sync) {
   if ($('#splitCat')) $('#splitCat').onclick = () => { sync(); d.split = 'cat'; d.parts = [{ cat: d.cat, sub: d.sub, amount: d.amount }, { cat: '', sub: '', amount: '' }]; renderAdd(); };
   if ($('#splitAcc')) $('#splitAcc').onclick = () => { sync(); d.split = 'acc'; d.pays = [{ account: d.account, amount: d.amount }, { account: '', amount: '' }]; renderAdd(); };
   if ($('#splitOff')) $('#splitOff').onclick = () => { sync(); const first = d.split === 'cat' ? (d.parts || [])[0] : null; if (first && first.cat) { d.cat = first.cat; d.sub = first.sub; } delete d.split; renderAdd(); };
+  if ($('#spRest')) $('#spRest').onclick = () => { fillRest(d); sync(); };
   if ($('#spAdd')) $('#spAdd').onclick = () => { sync(); (d.split === 'cat' ? d.parts : d.pays).push(d.split === 'cat' ? { cat: '', sub: '', amount: '' } : { account: '', amount: '' }); renderAdd(); };
   document.querySelectorAll('[data-spdel]').forEach(b => b.onclick = () => { sync(); (d.split === 'cat' ? d.parts : d.pays).splice(+b.dataset.spdel, 1); renderAdd(); });
   document.querySelectorAll('[data-spcat]').forEach(el => el.onchange = () => { sync(); d.parts[+el.dataset.spcat].sub = ''; renderAdd(); });
@@ -1379,7 +1406,7 @@ function bindPayForm(p0) {
   };
   if ($('#pfCancel')) $('#pfCancel').onclick = () => { S.payEdit = null; renderPayments(); };
   if ($('#pfPause')) $('#pfPause').onclick = async () => { const list = payments().map(x => x.id === p0.id ? { ...x, active: x.active === false } : x); S.cfg.payments = list; S.payEdit = null; await saveCfg(); renderPayments(); };
-  if ($('#pfDel')) $('#pfDel').onclick = async () => { if (!confirm('Удалить платёж «' + p0.name + '»? Операции оплат останутся.')) return; S.cfg.payments = payments().filter(x => x.id !== p0.id); S.payEdit = null; await saveCfg(); renderPayments(); };
+  if ($('#pfDel')) $('#pfDel').onclick = async () => { if (!await ask('Удалить платёж «' + p0.name + '»? Операции оплат останутся.')) return; S.cfg.payments = payments().filter(x => x.id !== p0.id); S.payEdit = null; await saveCfg(); renderPayments(); };
 }
 function renderPockets() {
   const M = S.month, ps = pocketState(M);
@@ -1433,17 +1460,17 @@ function renderPockets() {
     const plan = coverPlan(M, btn.dataset.cover);
     if (!plan.moves.length) { toast('Покрыть нечем: нет свободных денег, экономии гибких карманов и буфера. Переложи вручную.'); return; }
     const txt = plan.moves.map(m => `${m.from || 'Свободно'}: ${money(m.amount)}`).join('\n');
-    if (!confirm(`Покрыть перерасход «${btn.dataset.cover}»:\n${txt}${plan.left > 0 ? '\n\nНе хватит ещё ' + money(plan.left) : ''}`)) return;
+    if (!await ask(`Покрыть перерасход «${btn.dataset.cover}»:\n${txt}${plan.left > 0 ? '\n\nНе хватит ещё ' + money(plan.left) : ''}`)) return;
     await addPocketMoves(plan.moves, 'покрытие перерасхода'); toast('Перерасход покрыт ✓'); renderPockets();
   });
   $('#mvOk').onclick = async () => {
     const from = $('#mvFrom').value, to = $('#mvTo').value, amount = num($('#mvAmt').value);
     if (from === to || !(amount > 0)) { toast('Выбери разные карманы и сумму'); return; }
-    if (from && ps.st[from] && ps.st[from].bal < amount && !confirm(`В «${from}» только ${money(ps.st[from].bal)}. Всё равно переложить?`)) return;
+    if (from && ps.st[from] && ps.st[from].bal < amount && !await ask(`В «${from}» только ${money(ps.st[from].bal)}. Всё равно переложить?`)) return;
     await addPocketMoves([{ from, to, amount }], 'вручную'); toast('Переложено ✓'); renderPockets();
   };
   document.querySelectorAll('[data-undo]').forEach(btn => btn.onclick = async () => {
-    if (!confirm('Отменить эту перекладку?')) return;
+    if (!await ask('Отменить эту перекладку?')) return;
     const i = S.ops.findIndex(x => x.id === btn.dataset.undo); S.ops[i] = { ...S.ops[i], deleted: true, updatedAt: Date.now(), device: DEVICE }; await DB.put(S.ops[i]); Sync.soon(); renderPockets();
   });
 }
@@ -1516,16 +1543,16 @@ function renderGoals() {
   if ($('#gCancel')) $('#gCancel').onclick = () => { S.goalEdit = null; renderGoals(); };
   if ($('#gDel')) $('#gDel').onclick = async () => {
     const bal = (ps.st[gKey(ed)] || {}).bal || 0;
-    if (!confirm(`Удалить цель «${ed.name}»?${bal > 0 ? ' Накопленные ' + money(bal) + ' вернутся в «Свободно».' : ''}`)) return;
+    if (!await ask(`Удалить цель «${ed.name}»?${bal > 0 ? ' Накопленные ' + money(bal) + ' вернутся в «Свободно».' : ''}`)) return;
     if (bal > 0) await addPocketMoves([{ from: gKey(ed), to: '', amount: bal }], 'цель удалена');
     S.cfg.goals = goals().map(g => g.id === ed.id ? { ...g, archived: true } : g); S.goalEdit = null; await saveCfg(); renderGoals();
   };
   document.querySelectorAll('[data-gedit]').forEach(b => b.onclick = () => { S.goalEdit = b.dataset.gedit; renderGoals(); setTimeout(() => $('#gName').scrollIntoView({ block: 'center' }), 50); });
   document.querySelectorAll('[data-gadd],[data-gtake]').forEach(b => b.onclick = async () => {
     const add = !!b.dataset.gadd, g = goals().find(x => x.id === (b.dataset.gadd || b.dataset.gtake)), bal = (ps.st[gKey(g)] || {}).bal || 0;
-    const v = num(prompt(add ? `Сколько положить в «${g.name}»? Свободно ${money(ps.free)}` : `Сколько забрать из «${g.name}» в «Свободно»? В цели ${money(bal)}`, add ? r2(Math.max(0, Math.min(ps.free, goalInfo(g, ps).need || ps.free))) : r2(bal)) || '');
+    const v = num(await askText(add ? `Сколько положить в «${g.name}»? Свободно ${money(ps.free)}` : `Сколько забрать из «${g.name}» в «Свободно»? В цели ${money(bal)}`, add ? r2(Math.max(0, Math.min(ps.free, goalInfo(g, ps).need || ps.free))) : r2(bal)) || '');
     if (!(v > 0)) return;
-    if (add && v > ps.free && !confirm(`Свободно только ${money(ps.free)} — карманы станут больше денег. Всё равно?`)) return;
+    if (add && v > ps.free && !await ask(`Свободно только ${money(ps.free)} — карманы станут больше денег. Всё равно?`)) return;
     if (!add && v > bal) { toast('В цели только ' + money(bal)); return; }
     await addPocketMoves([add ? { from: '', to: gKey(g), amount: v } : { from: gKey(g), to: '', amount: v }], add ? 'пополнение цели' : 'из цели');
     const after = goalInfo(g, pocketState(mkey(today())));
@@ -1679,7 +1706,7 @@ function renderMore() {
   if ($('#startDate')) $('#startDate').addEventListener('change', async e => {
     const v = e.target.value; if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return;
     const early = live().filter(o => o.date < v).length;
-    if (early && !confirm(`Операций раньше ${v.split('-').reverse().join('.')}: ${early}. Они перестанут учитываться. Продолжить?`)) return renderMore();
+    if (early && !await ask(`Операций раньше ${v.split('-').reverse().join('.')}: ${early}. Они перестанут учитываться. Продолжить?`)) return renderMore();
     S.cfg.startDate = v; await saveCfg(); S.month = mkey(v > today() ? v : today()); toast('Дата начала учёта: ' + v.split('-').reverse().join('.')); renderMore();
   });
   document.querySelectorAll('[data-startsave]').forEach(b => b.onclick = async () => {
@@ -1707,7 +1734,7 @@ function renderMore() {
     const a = S.cfg.accounts[+b.dataset.reconfix], p = a.reconPending; if (!p) return;
     const diff = r2(p.bank - p.calc), now = Date.now();
     const op = { id: uid(), type: diff > 0 ? 'Корректировка +' : 'Корректировка −', date: today(), account: a.name, amount: Math.abs(diff), cat: '', sub: '', person: '', to: '', comment: 'сверка с банком', rate: 0, amountTo: 0, createdAt: now, updatedAt: now, device: DEVICE, deleted: false };
-    if (!confirm(`Внести «${op.type}» на ${fmt(op.amount, accCur(a))}? Остаток станет как в банке.`)) return;
+    if (!await ask(`Внести «${op.type}» на ${fmt(op.amount, accCur(a))}? Остаток станет как в банке.`)) return;
     S.ops.push(op); await DB.put(op); a.reconciledAt = today(); delete a.reconPending; await saveCfg(); toast('Корректировка внесена — счёт сходится ✓'); renderMore();
   });
   document.querySelectorAll('[data-reconok]').forEach(b => b.onclick = async () => { const a = S.cfg.accounts[+b.dataset.reconok]; delete a.reconPending; await saveCfg(); toast('Ок. Сверь ещё раз после того, как внесёшь операцию'); renderMore(); });
@@ -1721,7 +1748,7 @@ function renderMore() {
     const ops = [];
     if (intr > 0) ops.push(mk({ type: 'Доход', account: a.name, cat: 'Банк', sub: 'Проценты по депозиту', amount: intr }));
     const bal = r2(balances()[a.name] + intr);
-    if (!confirm(`Закрыть «${a.name}»?${intr > 0 ? '\nПоследние проценты: ' + fmt(intr, accCur(a)) : ''}\nПеревести ${fmt(bal, accCur(a))} → «${to}».\nСчёт уйдёт в «Закрытые», история операций сохранится.`)) return;
+    if (!await ask(`Закрыть «${a.name}»?${intr > 0 ? '\nПоследние проценты: ' + fmt(intr, accCur(a)) : ''}\nПеревести ${fmt(bal, accCur(a))} → «${to}».\nСчёт уйдёт в «Закрытые», история операций сохранится.`)) return;
     if (bal > 0) ops.push(mk({ type: 'Перевод между счетами', account: a.name, to, amount: bal }));
     for (const op of ops) { S.ops.push(op); await DB.put(op); }
     a.closed = true; a.closedAt = date; if (depEnd(a)) a.handledEnd = depEnd(a);
@@ -1731,7 +1758,7 @@ function renderMore() {
   document.querySelectorAll('[data-delacc]').forEach(btn => btn.onclick = async () => {
     const a = S.cfg.accounts[+btn.dataset.delacc];
     if (live().some(o => o.account === a.name || o.to === a.name)) { toast('По этому счёту есть операции — убрать нельзя'); return; }
-    if (!confirm('Убрать счёт «' + a.name + '»?')) return;
+    if (!await ask('Убрать счёт «' + a.name + '»?')) return;
     S.cfg.accounts.splice(+btn.dataset.delacc, 1); await saveCfg(); renderMore();
   });
   $('#baseCur').onchange = async e => { S.cfg.base = e.target.value; await saveCfg(); Rates.refresh().catch(() => {}).finally(renderMore); };
@@ -1761,7 +1788,7 @@ function renderMore() {
   document.querySelectorAll('[data-delpk]').forEach(btn => btn.onclick = () => editPockets(async list => {
     const p = list[+btn.dataset.delpk];
     if (S.cfg.exp.some(c => c.pocket === p.name) || live().some(o => isPocketOp(o) && (o.from === p.name || o.to === p.name))) { toast('В этом кармане есть категории или деньги — сначала перенеси их, или переименуй карман'); return false; }
-    if (!confirm('Удалить карман «' + p.name + '»?')) return false;
+    if (!await ask('Удалить карман «' + p.name + '»?')) return false;
     list.splice(+btn.dataset.delpk, 1);
   }));
   $('#addPocket').onclick = () => editPockets(async list => {
@@ -1772,7 +1799,7 @@ function renderMore() {
     const p = S.cfg.people[+inp.dataset.personI], v = inp.value.trim();
     if (inp.dataset.k === 'role') {
       let role = v;
-      if (role === '__custom') { role = (prompt('Своя роль (например, «Одногруппники»):', '') || '').trim(); if (!role) return renderMore(); }
+      if (role === '__custom') { role = (await askText('Своя роль (например, «Одногруппники»):', '') || '').trim(); if (!role) return renderMore(); }
       p.role = role || 'Другое'; await saveCfg(); toast('Роль: ' + p.role); return renderMore();
     }
     if (!v || S.cfg.people.some(x => x !== p && x.name === v)) { toast('Такое имя уже есть или пустое'); return renderMore(); }
@@ -1783,16 +1810,16 @@ function renderMore() {
   document.querySelectorAll('[data-delperson]').forEach(btn => btn.onclick = async () => {
     const p = S.cfg.people[+btn.dataset.delperson];
     if (live().some(o => o.person === p.name)) { toast('С этим человеком есть операции — удалить нельзя, можно переименовать'); return; }
-    if (!confirm('Удалить «' + p.name + '» из списка?')) return;
+    if (!await ask('Удалить «' + p.name + '» из списка?')) return;
     S.cfg.people.splice(+btn.dataset.delperson, 1); await saveCfg(); renderMore();
   });
   $('#addPerson').onclick = async () => { const v = $('#newPerson').value.trim(); if (!v || S.cfg.people.some(p => p.name === v)) return; S.cfg.people.push({ name: v, role: 'Другое' }); await saveCfg(); renderMore(); };
   $('#syncNow').onclick = () => Sync.run(true).then(n => { toast(n ? `Синхронизировано: подтянуто изменений — ${n}` : 'Синхронизировано ✓'); renderMore(); }).catch(e => { toast('⚠ ' + e.message); renderMore(); });
-  if ($('#syncOff')) $('#syncOff').onclick = () => { if (!confirm('Отключить синхронизацию на этом устройстве? Данные останутся и здесь, и в Google Диске.')) return; Sync.off(); renderMore(); };
+  if ($('#syncOff')) $('#syncOff').onclick = async () => { if (!await ask('Отключить синхронизацию на этом устройстве? Данные останутся и здесь, и в Google Диске.')) return; Sync.off(); renderMore(); };
   $('#exportCsv').onclick = exportCsv;
   $('#openReport').onclick = () => setTab('report');
   $('#openImport').onclick = () => { S.imp = null; setTab('import'); };
-  document.querySelectorAll('[data-delfav]').forEach(b => b.onclick = async () => { const f = S.cfg.favs[+b.dataset.delfav]; if (!confirm(`Убрать «${qLabel(f)}» из избранного?`)) return; S.cfg.favs.splice(+b.dataset.delfav, 1); await saveCfg(); renderMore(); });
+  document.querySelectorAll('[data-delfav]').forEach(b => b.onclick = async () => { const f = S.cfg.favs[+b.dataset.delfav]; if (!await ask(`Убрать «${qLabel(f)}» из избранного?`)) return; S.cfg.favs.splice(+b.dataset.delfav, 1); await saveCfg(); renderMore(); });
   if ($('#pinSet')) $('#pinSet').onclick = () => Lock.setup().then(renderMore);
   if ($('#pinChange')) $('#pinChange').onclick = async () => { if (await Lock.askCurrent()) Lock.setup().then(renderMore); };
   if ($('#pinOff')) $('#pinOff').onclick = async () => { if (await Lock.askCurrent()) { Lock.clear(); toast('PIN-код убран'); renderMore(); } };
@@ -1801,7 +1828,7 @@ function renderMore() {
     const f = e.target.files[0]; if (!f) return;
     try {
       const data = JSON.parse(await f.text()); if (data.app !== 'zhizn') throw new Error('не тот файл');
-      if (!confirm(`Восстановить ${data.ops.length} операций из копии от ${data.at.slice(0, 10)}? Текущие данные будут объединены с копией.`)) return;
+      if (!await ask(`Восстановить ${data.ops.length} операций из копии от ${data.at.slice(0, 10)}? Текущие данные будут объединены с копией.`)) return;
       for (const o of data.ops) { const cur = S.ops.find(x => x.id === o.id); if (!cur || (o.updatedAt || 0) > (cur.updatedAt || 0)) { await DB.put(o); } }
       if ((data.cfg.updatedAt || 0) > (S.cfg.updatedAt || 0)) { S.cfg = data.cfg; await DB.set('cfg', S.cfg); }
       if (data.life) mergeLife(data.life);
@@ -1976,8 +2003,8 @@ const Lock = {
   },
   async forgot() {
     const synced = Sync.enabled();
-    if (!confirm(`Сбросить PIN? Для этого данные на ЭТОМ устройстве будут удалены.\n\n${synced ? 'Синхронизация с Google Диском включена — после входа в Google данные вернутся.' : '⚠ Синхронизация с Google Диском не включена — без резервной копии данные пропадут навсегда.'}`)) return false;
-    if (!synced && !confirm('Точно удалить все данные на этом устройстве? Это нельзя отменить.')) return false;
+    if (!await ask(`Сбросить PIN? Для этого данные на ЭТОМ устройстве будут удалены.\n\n${synced ? 'Синхронизация с Google Диском включена — после входа в Google данные вернутся.' : '⚠ Синхронизация с Google Диском не включена — без резервной копии данные пропадут навсегда.'}`)) return false;
+    if (!synced && !await ask('Точно удалить все данные на этом устройстве? Это нельзя отменить.')) return false;
     this.clear(); try { DB.db && DB.db.close(); } catch (e) {}
     await new Promise(r => { const q = indexedDB.deleteDatabase('zhizn'); q.onsuccess = q.onerror = q.onblocked = r; });
     location.reload(); return true;
@@ -2014,6 +2041,7 @@ async function init() {
   $('#mPrev').onclick = () => { S.month = mshift(S.month, -1); render(); };
   $('#mNext').onclick = () => { S.month = mshift(S.month, 1); render(); };
   render();
+  if (new URLSearchParams(location.search).get('add')) { history.replaceState(null, '', location.pathname); S.draft = null; setTab('add'); }
   Sync.mark(Sync.enabled() ? 'wait' : 'off');
   $('#syncDot').onclick = () => Sync.run(true).then(n => toast(n ? `Синхронизировано: подтянуто изменений — ${n}` : 'Синхронизировано ✓')).catch(e => toast('⚠ ' + e.message));
   if (Sync.enabled()) Sync.run(false).catch(() => {});

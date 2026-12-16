@@ -327,3 +327,9 @@ h2{margin:12px 0 6px}
 .impf .in{padding:5px 6px;font-size:12.5px;min-width:0}
 .impf .sub{align-self:center}
 .btn:disabled{opacity:.5;cursor:default}
+
+/* калькулятор, свои окна, выбор валюты */
+.calcbar{position:absolute;z-index:45;display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:0 4px 14px rgba(58,51,71,.2)}
+.calcbar button{width:40px;height:34px;border:0;border-radius:9px;background:var(--lilac);color:var(--accent);font-size:18px}
+.modal.dlg{z-index:60}
+.currow{display:flex;justify-content:center;align-items:center;gap:6px}

@@ -196,12 +196,12 @@ function bindCard() {
   $('#gStart').onchange = e => { if (e.target.value) { G.start = e.target.value; sv(); } };
   document.querySelectorAll('[data-xpr]').forEach(el => el.onchange = () => { G.xp[el.dataset.xpr] = Math.max(0, Math.round(num(el.value))); sv(); });
   $('#bnAdd').onclick = async () => { const xp = Math.round(num($('#bnXp').value)), why = $('#bnWhy').value.trim(); if (!xp || !why) { toast('Укажи XP и за что'); return; } await putRec('bonus', { id: lid(), date: $('#bnDate').value || today(), xp, reason: why }); toast(`+${xp} XP`); rer(); };
-  document.querySelectorAll('[data-bndel]').forEach(b => b.onclick = async () => { const x = gameData().bonus.find(z => z.id === b.dataset.bndel); if (confirm('Отменить этот бонус?')) { await putRec('bonus', { ...x, deleted: true }); rer(); } });
+  document.querySelectorAll('[data-bndel]').forEach(b => b.onclick = async () => { const x = gameData().bonus.find(z => z.id === b.dataset.bndel); if (await ask('Отменить этот бонус?')) { await putRec('bonus', { ...x, deleted: true }); rer(); } });
   $('#gImport').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     try {
       const data = JSON.parse(await f.text()); if (data.app !== 'zhizn-game') throw new Error('это не файл персонажа');
-      if (!confirm(`Загрузить «${data.title || f.name}»? Характеристики, вехи, Прайм, сферы и настройки игры заменятся.`)) return;
+      if (!await ask(`Загрузить «${data.title || f.name}»? Характеристики, вехи, Прайм, сферы и настройки игры заменятся.`)) return;
       for (const k of ['name', 'start', 'season', 'stats', 'perks', 'achievements', 'prime', 'spheres', 'gauges', 'energyFrom', 'buffs', 'skills', 'titles', 'rewards', 'cards']) if (data[k] !== undefined) G[k] = data[k];
       if (data.fund) G.fund = { ...(G.fund || {}), ...data.fund, limit: (G.fund && G.fund.limit) || 0 };   // лимит фонда задаёт сам человек
       if (data.charTitle !== undefined) G.title = data.charTitle;   // «title» в файле — это название самого файла
@@ -248,17 +248,17 @@ function bindStats() {
   if (S.statEdit) {
     const s = st(S.statEdit);
     document.querySelectorAll('[data-me]').forEach(el => el.onchange = () => { const [i, k] = el.dataset.me.split('|'); s.miles[+i][k] = el.value.trim(); saveCfg(); });
-    document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => { if (confirm('Удалить веху?')) { s.miles.splice(+b.dataset.mdel, 1); sv(); } });
+    document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = async () => { if (await ask('Удалить веху?')) { s.miles.splice(+b.dataset.mdel, 1); sv(); } });
     $('#mAdd').onclick = () => { s.miles.push({ title: 'Новая веха', full: '', half: '', eta: '', state: '' }); sv(); };
     $('#sDesc').onchange = e => { s.desc = e.target.value.trim(); saveCfg(); };
     $('#sDone').onclick = () => {
       s.facets = $('#sFacets').value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [n, r] = l.split('='); const old = (s.facets || []).find(f => f.name === n.trim()) || {}; return { ...old, name: n.trim(), miles: (r || '').split(',').map(x => +x.trim()).filter(x => x > 0) }; });
       S.statEdit = null; sv();
     };
-    $('#sDel').onclick = () => { if (!confirm(`Удалить характеристику «${s.name}» со всеми вехами?`)) return; G.stats.splice(G.stats.indexOf(s), 1); S.statEdit = null; sv(); };
+    $('#sDel').onclick = async () => { if (!await ask(`Удалить характеристику «${s.name}» со всеми вехами?`)) return; G.stats.splice(G.stats.indexOf(s), 1); S.statEdit = null; sv(); };
   }
   $('#nsAdd').onclick = () => { const n = $('#nsName').value.trim(); if (!n) return; G.stats.push({ id: 's' + lid(), name: n, icon: $('#nsIcon').value.trim() || '⭐', miles: [], facets: [] }); sv(); };
-  document.querySelectorAll('[data-pkdel]').forEach(b => b.onclick = () => { if (confirm('Удалить перк?')) { G.perks.splice(+b.dataset.pkdel, 1); sv(); } });
+  document.querySelectorAll('[data-pkdel]').forEach(b => b.onclick = async () => { if (await ask('Удалить перк?')) { G.perks.splice(+b.dataset.pkdel, 1); sv(); } });
   $('#pkAdd').onclick = () => { const n = $('#pkName').value.trim(); if (!n) return; G.perks.push({ name: n, stat: $('#pkStat').value, threshold: Math.round(num($('#pkThr').value)) || 25, effect: $('#pkEff').value.trim() }); sv(); };
 }
 
@@ -290,10 +290,10 @@ function bindQuests() {
   let kind = S.qEdit ? q(S.qEdit).kind : 'main';
   document.querySelectorAll('[data-qkind]').forEach(b => b.onclick = () => { kind = b.dataset.qkind; document.querySelectorAll('[data-qkind]').forEach(x => x.classList.toggle('on', x === b)); });
   document.querySelectorAll('[data-qsub]').forEach(el => el.onchange = async () => { const [id, i] = el.dataset.qsub.split('|'), x = JSON.parse(JSON.stringify(q(id))); x.subs[+i].done = el.checked; x.subs[+i].doneAt = el.checked ? today() : ''; await putRec('quests', x); if (el.checked) toast(`+${gameCfg().xp.sub} XP`); rer(); });
-  document.querySelectorAll('[data-qdone]').forEach(b => b.onclick = async () => { const x = q(b.dataset.qdone); if (!confirm(`Квест «${x.title}» выполнен? +${x.reward || 0} XP`)) return; await putRec('quests', { ...x, done: true, doneAt: today() }); toast(`🏆 +${x.reward || 0} XP`); rer(); });
+  document.querySelectorAll('[data-qdone]').forEach(b => b.onclick = async () => { const x = q(b.dataset.qdone); if (!await ask(`Квест «${x.title}» выполнен? +${x.reward || 0} XP`)) return; await putRec('quests', { ...x, done: true, doneAt: today() }); toast(`🏆 +${x.reward || 0} XP`); rer(); });
   document.querySelectorAll('[data-qundo]').forEach(b => b.onclick = async () => { const x = q(b.dataset.qundo); await putRec('quests', { ...x, done: false, doneAt: '' }); rer(); });
   document.querySelectorAll('[data-qedit]').forEach(b => b.onclick = () => { S.qEdit = b.dataset.qedit; rer(); setTimeout(() => $('#qForm').scrollIntoView({ block: 'center' }), 50); });
-  document.querySelectorAll('[data-qdel]').forEach(b => b.onclick = async () => { const x = q(b.dataset.qdel); if (confirm(`Удалить квест «${x.title}»? Его опыт пропадёт.`)) { await putRec('quests', { ...x, deleted: true }); rer(); } });
+  document.querySelectorAll('[data-qdel]').forEach(b => b.onclick = async () => { const x = q(b.dataset.qdel); if (await ask(`Удалить квест «${x.title}»? Его опыт пропадёт.`)) { await putRec('quests', { ...x, deleted: true }); rer(); } });
   if ($('#qCancel')) $('#qCancel').onclick = () => { S.qEdit = null; rer(); };
   $('#qSave').onclick = async () => {
     const title = $('#qTitle').value.trim(); if (!title) { $('#qErr').textContent = '⚠ Название'; return; }
@@ -321,10 +321,10 @@ function charAch() {
 }
 function bindAch() {
   const G = gameCfg(), L = gameData();
-  document.querySelectorAll('[data-achget]').forEach(b => b.onclick = async () => { const a = achDef(b.dataset.achget); const fact = prompt(`«${a.name}»: чем подтверждено? (дата сегодня)`, ''); if (fact === null) return; await putKey('ach', a.id, { date: today(), fact: fact.trim() }); toast(`🏅 ${a.name} · +${RARITY[a.rarity].xp} XP`); rer(); });
-  document.querySelectorAll('[data-achun]').forEach(b => b.onclick = async () => { if (!confirm('Снять эту ачивку?')) return; await putKey('ach', b.dataset.achun, { date: '', deleted: true }); rer(); });
+  document.querySelectorAll('[data-achget]').forEach(b => b.onclick = async () => { const a = achDef(b.dataset.achget); const fact = await askText(`«${a.name}»: чем подтверждено? (дата сегодня)`, ''); if (fact === null) return; await putKey('ach', a.id, { date: today(), fact: fact.trim() }); toast(`🏅 ${a.name} · +${RARITY[a.rarity].xp} XP`); rer(); });
+  document.querySelectorAll('[data-achun]').forEach(b => b.onclick = async () => { if (!await ask('Снять эту ачивку?')) return; await putKey('ach', b.dataset.achun, { date: '', deleted: true }); rer(); });
   $('#naAdd').onclick = async () => { const n = $('#naName').value.trim(); if (!n) return; G.achievements.push({ id: 'c' + lid(), name: n, icon: $('#naIcon').value.trim() || '🏅', cond: $('#naCond').value.trim(), rarity: $('#naRar').value }); await saveCfg(); rer(); };
-  document.querySelectorAll('[data-nadel]').forEach(b => b.onclick = async () => { const a = G.achievements[+b.dataset.nadel]; if (!confirm(`Удалить «${a.name}»?`)) return; G.achievements.splice(+b.dataset.nadel, 1); delete L.ach[a.id]; await saveCfg(); await saveLife(); rer(); });
+  document.querySelectorAll('[data-nadel]').forEach(b => b.onclick = async () => { const a = G.achievements[+b.dataset.nadel]; if (!await ask(`Удалить «${a.name}»?`)) return; G.achievements.splice(+b.dataset.nadel, 1); delete L.ach[a.id]; await saveCfg(); await saveLife(); rer(); });
 }
 
 // --- Колесо баланса и Прайм

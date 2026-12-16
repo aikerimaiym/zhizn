@@ -339,7 +339,7 @@ function renderAnalytics() {
   document.querySelectorAll('[data-anplan]').forEach(b => b.onclick = async e => {
     e.preventDefault();
     const [cat, sub, v] = b.dataset.anplan.split('|'), c = S.cfg.exp.find(x => x.cat === cat), sb = c && c.subs.find(x => x.name === sub);
-    if (!sb || !confirm(`Поставить «План в месяц» для «${cat} → ${sub}»: ${money(+v)} (было ${money(+sb.base || 0)})?`)) return;
+    if (!sb || !await ask(`Поставить «План в месяц» для «${cat} → ${sub}»: ${money(+v)} (было ${money(+sb.base || 0)})?`)) return;
     sb.base = +v; await saveCfg(); toast('План обновлён ✓'); renderAnalytics();
   });
 }
