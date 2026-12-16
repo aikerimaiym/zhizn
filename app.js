@@ -1584,7 +1584,7 @@ function renderPlanFact() {
     <p style="margin:4px 0">«Остаток» — сколько ещё можно потратить по плану; красным — перерасход.</p>
   </div></details>
   ${b.cats.map(c => `<details class="card" ${c.fact ? 'open' : ''}><summary>${esc(c.cat)} <span class="sub" style="float:right">${money(c.fact)} / ${money(c.plan)}</span></summary>
-    <table class="t"><tr><th>Подкатегория</th><th>План</th><th>Факт</th><th>Остаток</th></tr>
+    <table class="t budt"><tr><th>Подкатегория</th><th>План</th><th>Факт</th><th>Остаток</th></tr>
     ${c.subs.map(s => `<tr><td>${esc(s.name)}</td><td><input class="mini" data-plan="${esc(c.cat)}|${esc(s.name)}" value="${s.plan || ''}" inputmode="numeric" placeholder="0"></td><td>${s.fact ? money(s.fact) : '–'}</td><td class="${s.diff < 0 ? 'neg' : ''}">${s.plan || s.fact ? money(s.diff) : '–'}</td></tr>`).join('')}
     </table></details>`).join('')}`;
   document.querySelectorAll('[data-plan]').forEach(inp => inp.addEventListener('change', async () => {

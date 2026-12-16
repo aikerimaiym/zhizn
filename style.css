@@ -460,3 +460,15 @@ table.t td:not(:first-child){white-space:nowrap;overflow-wrap:normal}
 table.t td:first-child{overflow-wrap:break-word}
 input.mini{max-width:26vw}
 @media(min-width:900px){input.mini{max-width:120px}}
+
+/* бюджет на телефоне: название строкой, под ним план · факт · остаток */
+@media(max-width:599px){
+  table.budt,table.budt tbody{display:block}
+  table.budt tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);gap:2px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+  table.budt tr:first-child{padding:4px 0}
+  table.budt td,table.budt th{display:block;border:0;padding:0;min-width:0;text-align:right}
+  table.budt td:first-child{grid-column:1/-1;text-align:left;font-weight:600}
+  table.budt th:first-child{display:none}
+  table.budt td:not(:first-child){white-space:normal;overflow-wrap:anywhere}
+  table.budt input.mini{width:100%;max-width:none;min-height:40px}
+}
