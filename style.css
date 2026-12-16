@@ -610,3 +610,46 @@ details.fold[open]>summary{margin-bottom:2px;padding-left:2px}
 
 .autotheme{display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink);margin-top:8px}
 .thumb .pv{height:84px}
+
+/* ================= Буйство красок ================= */
+.tgroup{font-size:13px;font-weight:700;color:var(--muted);margin-top:10px}
+[data-theme="vivid"]{color-scheme:light;
+  --bg:#FFE3F0; --card:#FFFDF2; --ink:#24104A; --muted:#55406F; --line:#F3B7D6;
+  --lilac:#E7D6FF; --lilac2:#7B2FF7; --accent:#5B14C9; --onAccent:#FFFFFF;
+  --powder:#FFD3E6; --blue:#CFE3FF; --green:#C9F5DE; --greenInk:#0B6B45; --red:#B3004F; --redBg:#FFCFDD;
+  --grid:#F6D5E8; --barFrom:#FF6FB5;
+  --c1:#7B2FF7; --c2:#00875A; --c3:#D6006F; --c4:#B25E00; --c5:#0067D6; --c6:#A100B8; --c7:#3F7D00; --c8:#D4380D; --cOther:#B9A5CF;
+  --paint:linear-gradient(165deg,#FFE9A8 0%,#FFC9E3 40%,#D9CCFF 70%,#B9E4FF 100%); --hero:linear-gradient(135deg,#6B1FE0,#C0136F); --navpaint:#FFFDF2}
+[data-theme="neon"]{color-scheme:dark;
+  --bg:#1A0B38; --card:#2B1554; --ink:#FFFFFF; --muted:#D3C2F2; --line:#5A3391;
+  --lilac:#45207F; --lilac2:#FF5FD2; --accent:#FF9BE2; --onAccent:#2A0436;
+  --powder:#5C1450; --blue:#0E3F66; --green:#0D4A45; --greenInk:#5CF2B4; --red:#FF8FA8; --redBg:#5E1038;
+  --grid:#40246E; --barFrom:#00D5FF;
+  --c1:#FF5FD2; --c2:#4DF0C0; --c3:#FFD84D; --c4:#4DCBFF; --c5:#C79BFF; --c6:#FF9A57; --c7:#A6F04D; --c8:#FF7A8A; --cOther:#7A62A8;
+  --paint:linear-gradient(165deg,#1A0B38 0%,#3D0E63 45%,#072F52 100%); --hero:linear-gradient(135deg,#8A1470,#0B5C8C); --navpaint:#2B1554}
+:is([data-theme="vivid"],[data-theme="neon"]) body{background:var(--paint) fixed}
+:is([data-theme="vivid"],[data-theme="neon"]) .top{background:transparent;backdrop-filter:blur(10px)}
+:is([data-theme="vivid"],[data-theme="neon"]) .balance{background:var(--hero);color:#fff;border-radius:18px;padding:14px;margin-bottom:10px}
+:is([data-theme="vivid"],[data-theme="neon"]) .balance :is(.l,.base,.flow span,.flow em,.flow b){color:#fff}
+:is([data-theme="vivid"],[data-theme="neon"]) .balance .big{color:#fff}
+:is([data-theme="vivid"],[data-theme="neon"]) .balance .flow{border-color:rgba(255,255,255,.35)}
+:is([data-theme="vivid"],[data-theme="neon"]) .freeline{color:var(--ink)}
+:is([data-theme="vivid"],[data-theme="neon"]) .accstrip button{color:var(--ink);border:0}
+:is([data-theme="vivid"],[data-theme="neon"]) .accstrip button:nth-child(4n+1){background:var(--green)}
+:is([data-theme="vivid"],[data-theme="neon"]) .accstrip button:nth-child(4n+2){background:var(--blue)}
+:is([data-theme="vivid"],[data-theme="neon"]) .accstrip button:nth-child(4n+3){background:var(--powder)}
+:is([data-theme="vivid"],[data-theme="neon"]) .accstrip button:nth-child(4n){background:var(--lilac)}
+:is([data-theme="vivid"],[data-theme="neon"]) .sec{border:0;background:var(--card);border-radius:18px;padding:6px 14px 14px;margin-bottom:10px}
+:is([data-theme="vivid"],[data-theme="neon"]) .home .sec:nth-of-type(3n+1){background:var(--blue)}
+:is([data-theme="vivid"],[data-theme="neon"]) .home .sec:nth-of-type(3n+2){background:var(--green)}
+:is([data-theme="vivid"],[data-theme="neon"]) .home .sec:nth-of-type(3n){background:var(--powder)}
+:is([data-theme="vivid"],[data-theme="neon"]) .kpi:nth-child(4n+1){background:var(--green)}
+:is([data-theme="vivid"],[data-theme="neon"]) .kpi:nth-child(4n+2){background:var(--blue)}
+:is([data-theme="vivid"],[data-theme="neon"]) .kpi:nth-child(4n+3){background:var(--powder)}
+:is([data-theme="vivid"],[data-theme="neon"]) .kpi:nth-child(4n){background:var(--lilac)}
+:is([data-theme="vivid"],[data-theme="neon"]) .opic{background:currentColor}
+:is([data-theme="vivid"],[data-theme="neon"]) .opic .ico{color:var(--card)}
+:is([data-theme="vivid"],[data-theme="neon"]) details.fold{border:0;background:var(--card);border-radius:16px;padding:0 10px;margin-bottom:8px}
+:is([data-theme="vivid"],[data-theme="neon"]) .tabs{background:var(--navpaint)}
+:is([data-theme="vivid"],[data-theme="neon"]) :is(.tabs .fab,.btn:not(.light):not(.danger),.chip.on){background:linear-gradient(135deg,var(--lilac2),var(--barFrom))}
+[data-theme="vivid"] :is(.tabs .fab,.btn:not(.light):not(.danger),.chip.on){background:var(--hero);color:#fff}

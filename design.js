@@ -68,11 +68,10 @@ async function profileMenu() {
 function appearanceHtml() {
   const cur = themeChoice();
   const thumb = (id, label, th) => `<button class="thumb ${cur === id ? 'on' : ''}" data-theme-pick="${id}" aria-pressed="${cur === id}">
-    <span class="pv" style="background:${th.bg}"><i style="background:${th.card}"><em style="background:${th.accent}"></em></i><i style="background:${th.card}"><em style="background:${th.a}"></em><em style="background:${th.b}"></em></i><u style="background:${th.accent}"></u></span>
+    <span class="pv" style="background:${th.paint || th.bg}"><i style="background:${th.card}"><em style="background:${th.accent}"></em></i><i style="background:${th.card}"><em style="background:${th.a}"></em><em style="background:${th.b}"></em></i><u style="background:${th.accent}"></u></span>
     <span class="tn">${cur === id ? '✓ ' : ''}${label}</span></button>`;
-  return `<div class="card pad" id="secTheme"><h3>Оформление</h3><div class="thumbs">
-    ${Object.entries(THEMES).map(([id, th]) => thumb(id, th.name, th)).join('')}
-  </div><label class="f autotheme"><input type="checkbox" id="themeAuto" ${cur === 'auto' ? 'checked' : ''}> Как в системе: светлая днём, тёмная при тёмном режиме телефона</label></div>`;
+  const group = (title, vivid) => `<div class="tgroup">${title}</div><div class="thumbs">${Object.entries(THEMES).filter(([, th]) => !!th.vivid === vivid).map(([id, th]) => thumb(id, th.name, th)).join('')}</div>`;
+  return `<div class="card pad" id="secTheme"><h3>Оформление</h3>${group('Спокойные', false)}${group('Буйство красок', true)}<label class="f autotheme"><input type="checkbox" id="themeAuto" ${cur === 'auto' ? 'checked' : ''}> Как в системе: светлая днём, тёмная при тёмном режиме телефона</label></div>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-theme-pick]'); if (!b) return;
