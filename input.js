@@ -60,11 +60,11 @@ function fillRest(d) {
 }
 
 // ---------- Долги прямо в форме «+» и покупки «за других» ----------
-const shopPerson = () => S.cfg.shopPerson || 'Магазин';
+const shopPerson = () => S.cfg.shopPerson || '';   // за кого чаще всего покупают — спрашиваем один раз
 function debtRow(d) {
   if (S.edit) return '';
   const open = debts().map(x => ({ x, rest: debtBalance(x) })).filter(i => i.rest > 0);
-  const shop = d.type === 'Расход' && !d.split ? `<button class="chip" id="forShop">🏪 Для магазина — вернут мне</button>` : '';
+  const shop = d.type === 'Расход' && !d.split ? `<button class="chip" id="forShop">🤝 Купила за других — вернут</button>` : '';
   return `<div class="quick">${open.map(({ x, rest }) => `<button class="chip" data-qdebt="${x.id}">${isLent(x) ? '💰 Вернули' : '💳 Оплатить'}: ${esc(x.name)} · ${money(rest)}</button>`).join('')}${shop}<button class="chip" id="textEntry">✍ Несколько трат текстом</button></div>`;
 }
 function bindDebtRow(d, sync) {
@@ -75,8 +75,10 @@ function bindDebtRow(d, sync) {
   });
   if ($('#forShop')) $('#forShop').onclick = async () => {
     sync();
-    const person = shopPerson();
-    if (!S.cfg.people.some(p => p.name === person)) { S.cfg.people.push({ name: person, role: 'Семья' }); await saveCfg(); }
+    let person = shopPerson();
+    if (!person) person = (await askText('Кто вернёт деньги? Например: Мама, Соседка, Работа') || '').trim();
+    if (!person) return;
+    if (!S.cfg.people.some(p => p.name === person)) { S.cfg.people.push({ name: person, role: 'Другое' }); await saveCfg(); }
     const x = debts().find(y => y.id === S.cfg.shopDebt);
     Object.assign(d, { type: 'Заём выдан', cat: '', sub: '', person, debtId: x ? x.id : '', shop: true });
     S.autoHint = 'Это не твой расход: деньги уйдут со счёта и появятся в «Мне должны»'; renderAdd();

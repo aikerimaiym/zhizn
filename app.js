@@ -784,6 +784,7 @@ function debtLinkRow(d) {
 // ---------- Навигация ----------
 // Переход по предупреждению «Внимание»: открыть нужный экран и подсветить место
 function goTo(key) {
+  if (key === 'sync') return setTab('more');
   const [k, arg] = [key.split(':')[0], key.slice(key.indexOf(':') + 1)];
   let sel = null;
   if (k === 'hist') setTab('history');
@@ -868,13 +869,14 @@ function renderOverview() {
   if (!bud.plan) warns.push(['info', 'ℹ План на месяц пуст — задай «План в месяц» в разделе «Ещё → Категории»', 'cat']);
   const noStart = openAccs().filter(a => !startSaved(a));
   if (noStart.length) warns.push(['info', `ℹ Сохрани начальный остаток: ${noStart.map(a => a.name).join(', ')} — «Ещё → Счета»`, 'acc:' + noStart[0].name]);
+  const sw = syncWarn(); if (sw) warns.push(sw);
   if (!warns.length) warns.push(['ok', '✓ Всё в порядке']);
   const topCats = bud.cats.filter(c => c.plan || c.fact).sort((a, b) => b.fact - a.fact);
   const people = S.cfg.people.map(p => ({ p: p.name, v: live().filter(o => o.person === p.name && mkey(o.date) === m && !validate(o) && TYPE[o.type].sign > 0).reduce((s, o) => s + opBase(o), 0) })).filter(x => x.v);
-  $('#view').innerHTML = maturityHtml() + `
+  $('#view').innerHTML = maturityHtml() + monthCloseHtml() + `
   <div class="cards">
     <div class="kpi blue"><div class="l">Всего денег</div><div class="v">${money(total)}</div><div class="s">на конец месяца</div></div>
-    <div class="kpi lilac"><div class="l">Свободно</div><div class="v ${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</div><div class="s">не в карманах · в карманах ${money(ps.inPockets)}</div></div>
+    <div class="kpi lilac" data-why=""><div class="l">Свободно ⓘ</div><div class="v ${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</div><div class="s">не в карманах · в карманах ${money(ps.inPockets)}</div></div>
     <div class="kpi green"><div class="l">Накопления</div><div class="v">${money(sav)}</div><div class="s">${S.cfg.accounts.some(a => isMetal(accCur(a))) ? 'вкл. металлы' : '&nbsp;'}</div></div>
     <div class="kpi powder"><div class="l">Сальдо месяца</div><div class="v ${saldo < 0 ? 'neg' : ''}">${money(saldo)}</div><div class="s">пришло − потрачено · отложено ${inc + help ? pct(saldo / (inc + help)) : '–'}</div></div>
   </div>
@@ -1054,7 +1056,7 @@ function renderHistory() {
     html += `<div class="row" data-id="${o.id}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${esc(what)}</div><div class="sub">${o.origCur ? esc(fmt(o.origAmount, o.origCur)) + ' · ' : ''}${esc(o.refund ? 'Возврат покупки' : o.type)} · ${esc(grp && gByAcc ? grp.map(x => x.account).join(' + ') : o.account)}${o.comment ? ' · ' + esc(o.comment) : ''}${err ? ' · <span class="neg">⚠ ' + esc(err) + '</span>' : ''}</div></div><div style="text-align:right;white-space:nowrap"><b class="${o.refund ? 'pos' : T && !T.to ? (T.sign > 0 ? 'pos' : 'neg') : ''}">${amt}</b>${eq}${restHtml}</div></div>`;
   }
   if (day) html += '</div>';
-  $('#view').innerHTML = html;
+  $('#view').innerHTML = html + deletedHtml();
   $('#q').addEventListener('input', e => { S.q = e.target.value; const p = e.target.selectionStart; renderHistory(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); });
   $('#hfBox').addEventListener('toggle', e => { S.hfOpen = e.target.open; });
   document.querySelectorAll('[data-hper]').forEach(b => b.onclick = () => { f.per = b.dataset.hper; if (f.per === 'range' && !f.from) { f.from = S.month + '-01'; f.to = today(); } render(); });
@@ -1110,6 +1112,7 @@ function renderAdd() {
   ${T.to ? `<label class="f">На счёт</label><select class="in" id="to"><option value="">—</option>${S.cfg.accounts.filter(a => !a.closed || a.name === d.to).map(a => `<option value="${esc(a.name)}" ${a.name === d.to ? 'selected' : ''}>${esc(a.name)}${accCur(a) !== baseCur() ? ' · ' + accCur(a) : ''}</option>`).join('')}</select>` : ''}
   ${fxRow}${rateRow}
   ${S.edit ? '' : `<label class="f" style="font-size:13px;color:var(--ink)"><input type="checkbox" id="favAdd" ${d.fav ? 'checked' : ''}> ⭐ Добавить в избранное — потом вводится в одно касание</label>`}
+  ${editHistoryHtml()}
   <div class="err" id="err"></div>
   <button class="btn" id="save">${S.edit ? 'Сохранить изменения' : 'Сохранить'}</button>
   ${S.edit ? `${S.editGroup ? '' : '<button class="btn light" id="repeat">↺ Повторить сегодня (новая операция)</button>'}<button class="btn danger" id="del">${S.editGroup ? 'Удалить весь чек' : 'Удалить операцию'}</button>` : ''}
@@ -1167,12 +1170,13 @@ function renderAdd() {
       S.cfg.debts = [...(S.cfg.debts || []), { id, kind: lentKind ? 'lent' : 'loan', name: shop ? 'Вернуть мне: ' + op.person : (lentKind ? 'Должен(на) мне: ' : 'Я должна: ') + op.person + ' (' + op.date.split('-').reverse().join('.') + ')', person: op.person, balance: 0, balanceDate: op.date, balanceSetAt: now - 1, monthly: 0, day: null, rate: 0, account: op.account }];
       op.debtId = id; op._newDebt = id;
     }
+    if (S.edit) keepHistory(S.ops.find(x => x.id === S.edit), op);
     if (S.edit) { Object.assign(op, { id: S.edit, updatedAt: now, device: DEVICE }); const i = S.ops.findIndex(x => x.id === S.edit); op.createdAt = S.ops[i].createdAt; S.ops[i] = op; }
     else { Object.assign(op, { id: uid(), createdAt: now, updatedAt: now, device: DEVICE, deleted: false }); S.ops.push(op); }
     const newDebt = op._newDebt; delete op._newDebt;
     try { await DB.put(op); }
     catch (e) { if (newDebt) S.cfg.debts = S.cfg.debts.filter(x => x.id !== newDebt); if (!S.edit) S.ops.pop(); $('#err').textContent = '⚠ Не удалось сохранить: ' + e.message; return; }
-    if (shop && op.debtId) S.cfg.shopDebt = op.debtId;
+    if (shop && op.debtId) { S.cfg.shopDebt = op.debtId; S.cfg.shopPerson = op.person; }
     if (newDebt || shop) await saveCfg();
     if (dst) await addPocketMoves([{ from: '', to: dst, amount: opBase(op) }], 'назначено при поступлении');
     if (wantFav) { const f = { id: uid().slice(0, 8), type: op.type, cat: op.cat, sub: op.sub, person: op.person, account: op.account, to: op.to, comment: op.comment, amount: op.amount };
@@ -1187,7 +1191,7 @@ function renderAdd() {
     const back = S.backTab; S.backTab = null; setTab(wasEdit ? 'history' : (back || 'overview'));
   };
   if ($('#del')) $('#del').onclick = async () => {
-    if (!await ask(S.editGroup ? 'Удалить весь чек (все его части)? Восстановить можно только из резервной копии.' : 'Удалить эту операцию? Её можно будет восстановить только из резервной копии.')) return;
+    if (!await ask(S.editGroup ? 'Удалить весь чек (все его части)? Вернуть можно в «Истории → Удалённые».' : 'Удалить эту операцию? Вернуть можно в «Истории → Удалённые».')) return;
     const ids = S.editGroup ? live().filter(o => o.groupId === S.editGroup).map(o => o.id) : [S.edit];
     await softDelete(ids); Sync.soon();
     toast(S.editGroup ? 'Чек удалён' : 'Операция удалена'); S.draft = null; S.edit = null; S.editGroup = null; setTab('history');
@@ -1198,7 +1202,7 @@ function renderAdd() {
 // ---------- Один чек: несколько категорий или несколько счетов ----------
 // Чек сохраняется как несколько обычных операций с общим groupId: каждая часть идёт в свою категорию/карман/счёт,
 // а в «Истории» и при правке чек выглядит одной записью.
-async function softDelete(ids) { const now = Date.now(); for (const id of ids) { const i = S.ops.findIndex(x => x.id === id); if (i < 0) continue; S.ops[i] = { ...S.ops[i], deleted: true, updatedAt: now, device: DEVICE }; await DB.put(S.ops[i]); } }
+async function softDelete(ids, extra) { const now = Date.now(); for (const id of ids) { const i = S.ops.findIndex(x => x.id === id); if (i < 0) continue; S.ops[i] = { ...S.ops[i], deleted: true, updatedAt: now, device: DEVICE, ...extra }; await DB.put(S.ops[i]); } }
 function splitBlock(d) {
   if (d.cur) return '';
   if (!d.split) return `<div class="seg" style="margin-top:8px"><button class="chip" id="splitCat">✂ Разделить чек по категориям</button><button class="chip" id="splitAcc">💳 Оплата с нескольких счетов</button></div>`;
@@ -1247,7 +1251,7 @@ async function saveSplit(d) {
   if (d.split === 'acc' && new Set(ops.map(o => o.account)).size !== ops.length) { $('#err').textContent = '⚠ Счета не должны повторяться'; return; }
   const old = S.editGroup ? live().filter(o => o.groupId === S.editGroup).map(o => o.id) : S.edit ? [S.edit] : [];
   for (const o of ops) { S.ops.push(o); await DB.put(o); }
-  await softDelete(old);
+  await softDelete(old, { replaced: true });   // старые части чека — не «удалённые»
   lastAcc.set(d.account); Sync.soon(); S.month = mkey(d.date);
   toast(`🧾 Чек ${money(total)} сохранён: ${ops.length} части`);
   const wasEdit = !!S.edit; S.draft = null; S.edit = null; S.editGroup = null; S.autoHint = '';
@@ -1378,6 +1382,8 @@ function payForm(p, accOpts) {
     <div id="pfWhen">${freq === 'week' ? '<label class="f">Первая дата — ниже, «Начало»</label>' : freq === 'year' ? `<label class="f">День и месяц</label><div class="grid2"><input class="in" id="pfDay" inputmode="numeric" value="${p.day || ''}" placeholder="день"><select class="in" id="pfMonth">${MONTHS.map((m, i) => `<option value="${i + 1}" ${+p.month === i + 1 ? 'selected' : ''}>${m}</option>`).join('')}</select></div>` : `<label class="f">Число месяца</label><input class="in" id="pfDay" inputmode="numeric" value="${p.day || ''}" placeholder="1–31">`}</div></div>
   ${freq === 'months' ? `<label class="f">Раз в сколько месяцев</label><input class="in" id="pfN" inputmode="numeric" value="${p.n || 3}">` : ''}
   <div class="grid2"><div><label class="f">Начало</label><input class="in" type="date" id="pfStart" value="${p.start || today()}"></div><div><label class="f">Окончание (необязательно)</label><input class="in" type="date" id="pfEnd" value="${p.end || ''}"></div></div>
+  <label class="f" style="font-size:13px;color:var(--ink)"><input type="checkbox" id="pfAuto" ${p.autoAdd ? 'checked' : ''}> Вносить самой в день платежа</label>
+  <div class="muted">Для того, что списывается само (подписка, абонемент). Вручную тогда не вноси. Только счёт в основной валюте.</div>
   <div class="err" id="pfErr"></div>
   <button class="btn" id="pfSave">${p.id ? 'Сохранить' : '+ Добавить платёж'}</button>
   ${p.id ? `<button class="btn light" id="pfPause">${p.active === false ? '▶ Возобновить' : '⏸ Приостановить'}</button><button class="btn danger" id="pfDel">Удалить платёж</button><button class="btn light" id="pfCancel">Отмена</button>` : ''}`;
@@ -1386,7 +1392,7 @@ function bindPayForm(p0) {
   const read = () => ({ ...(p0 || {}), kind: document.querySelector('[data-pfkind].on').dataset.pfkind, name: $('#pfName').value.trim(), amount: num($('#pfAmt').value), account: $('#pfAcc').value,
     cat: $('#pfCat').value, sub: $('#pfSub').value, person: $('#pfPerson') ? $('#pfPerson').value : '', freq: $('#pfFreq').value,
     day: $('#pfDay') ? +$('#pfDay').value : 0, month: $('#pfMonth') ? +$('#pfMonth').value : 0, n: $('#pfN') ? Math.max(1, +$('#pfN').value || 1) : 1,
-    start: $('#pfStart').value, end: $('#pfEnd').value });
+    start: $('#pfStart').value, end: $('#pfEnd').value, autoAdd: $('#pfAuto').checked, autoFrom: (p0 && p0.autoAdd && p0.autoFrom) || today() });
   const redraw = draft => { S.payDraft = draft; const box = $('#pfName').closest('.card'); box.innerHTML = payForm(draft, sel => openAccs().map(a => `<option value="${esc(a.name)}" ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('')); bindPayForm(draft); };
   document.querySelectorAll('[data-pfkind]').forEach(b => b.onclick = () => redraw({ ...read(), kind: b.dataset.pfkind, cat: '', sub: '' }));
   $('#pfCat').onchange = () => redraw({ ...read(), sub: '' });
@@ -1402,7 +1408,7 @@ function bindPayForm(p0) {
     if (p.end && p.end < p.start) return ($('#pfErr').textContent = '⚠ Окончание раньше начала');
     const list = payments().slice();
     if (p.id) list[list.findIndex(x => x.id === p.id)] = p; else list.push({ ...p, id: uid(), active: true });
-    S.cfg.payments = list; S.payEdit = null; S.payDraft = null; await saveCfg(); toast(p.id ? 'Платёж сохранён' : 'Платёж добавлен ✓'); renderPayments();
+    S.cfg.payments = list; S.payEdit = null; S.payDraft = null; await saveCfg(); toast(p.id ? 'Платёж сохранён' : 'Платёж добавлен ✓'); renderPayments(); autoPayments();
   };
   if ($('#pfCancel')) $('#pfCancel').onclick = () => { S.payEdit = null; renderPayments(); };
   if ($('#pfPause')) $('#pfPause').onclick = async () => { const list = payments().map(x => x.id === p0.id ? { ...x, active: x.active === false } : x); S.cfg.payments = list; S.payEdit = null; await saveCfg(); renderPayments(); };
@@ -1415,7 +1421,7 @@ function renderPockets() {
   const journal = live().filter(isPocketOp).sort((a, b) => b.createdAt - a.createdAt).slice(0, 12);
   $('#view').innerHTML = budgetSeg() + `
   <div class="cards">
-    <div class="kpi ${ps.free < 0 ? 'powder' : 'lilac'}"><div class="l">Свободно</div><div class="v ${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</div><div class="s">не в карманах</div></div>
+    <div class="kpi ${ps.free < 0 ? 'powder' : 'lilac'}" data-why=""><div class="l">Свободно ⓘ</div><div class="v ${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</div><div class="s">не в карманах</div></div>
     <div class="kpi blue"><div class="l">В карманах</div><div class="v">${money(ps.inPockets)}</div><div class="s">с назначением</div></div>
     <div class="kpi green"><div class="l">🛡 Подушка</div><div class="v">${money(ps.savings)}</div><div class="s">накопительные счета</div></div>
     <div class="kpi powder"><div class="l">Всего</div><div class="v">${money(ps.total)}</div><div class="s">${mlabel(M)}</div></div>
@@ -1484,6 +1490,7 @@ function pocketRow(p) {
   const attr = ` data-pocketrow="${esc(p.name)}"`;
   return `<div class="row"${attr} style="display:block"><div style="display:flex;justify-content:space-between;gap:8px"><span class="t">${k.i} ${esc(p.label || p.name)}</span><b class="${neg ? 'neg' : ''}">${money(p.bal)}</b></div>
     <div class="sub">${k.l} · ${detail}</div>
+    ${p.linkSavings ? '' : `<button class="mini-btn" data-why="${esc(p.name)}">ⓘ почему столько</button>`}
     ${neg && !p.linkSavings ? `<div class="err">Перерасход ${money(-p.bal)} <button class="btn small" data-cover="${esc(p.name)}" style="margin:4px 0 0">Покрыть</button></div>` : ''}</div>`;
 }
 // ---------- Экран «Цели» ----------
@@ -1676,7 +1683,7 @@ function renderMore() {
   <h2>Данные</h2>
   <div class="card" style="padding:12px">
     <div class="muted">Операций: ${live().length}. Хранятся на этом устройстве${Sync.enabled() ? ' и в твоём Google Диске (скрытая папка приложения — её видит только «Жизнь»)' : ''}.</div>
-    <div style="margin-top:6px;font-size:13px">${syncInfo()}</div>
+    <div style="margin-top:6px;font-size:13px">${syncInfo()}${vaultHtml()}</div>
     <button class="btn small" id="syncNow">${Sync.enabled() ? '☁ Синхронизировать сейчас' : '☁ Подключить Google Диск'}</button>
     ${Sync.enabled() ? '<button class="btn small light" id="syncOff">Отключить на этом устройстве</button>' : ''}
     <button class="btn small" id="openImport">📥 Импорт выписки банка (PDF)</button>
@@ -1912,8 +1919,9 @@ const Sync = {
       const list = await (await this.api(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id)`)).json();
       const f = list.files && list.files[0];
       let changed = 0;
-      if (f) changed = await mergeData(await (await this.api(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json());
-      const body = JSON.stringify({ app: 'zhizn', v: 1, at: new Date().toISOString(), device: DEVICE, cfg: S.cfg, ops: S.ops, life: S.life });
+      if (f) changed = await mergeData(await Vault.read(await (await this.api(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`)).json(), interactive));
+      let body = JSON.stringify({ app: 'zhizn', v: 1, at: new Date().toISOString(), device: DEVICE, cfg: S.cfg, ops: S.ops, life: S.life });
+      if (Vault.get()) body = await Vault.seal(body, Vault.get());
       if (f) await this.api(`https://www.googleapis.com/upload/drive/v3/files/${f.id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
       else {
         const fd = new FormData();
@@ -2043,11 +2051,13 @@ async function init() {
   render();
   if (new URLSearchParams(location.search).get('add')) { history.replaceState(null, '', location.pathname); S.draft = null; setTab('add'); }
   Sync.mark(Sync.enabled() ? 'wait' : 'off');
+  autoPayments().catch(() => {});
   $('#syncDot').onclick = () => Sync.run(true).then(n => toast(n ? `Синхронизировано: подтянуто изменений — ${n}` : 'Синхронизировано ✓')).catch(e => toast('⚠ ' + e.message));
   if (Sync.enabled()) Sync.run(false).catch(() => {});
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') { Lock.hiddenAt = Date.now(); return; }
     if (Lock.has() && Lock.hiddenAt && Date.now() - Lock.hiddenAt > 60000) Lock.show();
+    autoPayments().catch(() => {});
     if (Sync.enabled()) Sync.run(false).catch(() => {});
   });
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
