@@ -17,6 +17,8 @@ document.addEventListener('change', async e => {
 // форма «+»: сразу сумма, «где или что», категория и счёт; остальное — под «Ещё»
 function simplifyAdd(d) {
   const view = $('#view'), err = $('#err'); if (!err) return;
+  const col = catColors();
+  view.querySelectorAll('.tile[data-cat]').forEach(el => el.insertAdjacentHTML('afterbegin', `<span style="color:${col[el.dataset.cat] || 'var(--accent)'}">${icon(catIcon(el.dataset.cat))}</span>`));
   const box = document.createElement('details'); box.className = 'card morebox';
   box.innerHTML = `<summary>Ещё: валюта, чек, долги, фото</summary>`;
   box.open = !!(S.moreOpen || d.cur || d.split || d.cashback || d.photo || d.shop);

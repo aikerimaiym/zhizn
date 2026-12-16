@@ -145,4 +145,4 @@ function periodHtml() {
     <div class="seg" style="padding-top:8px">${PERIODS.map(([k, l]) => `<button class="chip ${k === p[0] ? 'on' : ''}" data-ovper="${k}">${l}</button>`).join('')}</div>
     ${line('Свой доход', 'inc')}${line('Помощь', 'help')}${line('Расход', 'exp')}</div>`;
 }
-document.addEventListener('click', e => { const el = e.target.closest('[data-ovper]'); if (el) { S.ovPer = el.dataset.ovper; renderOverview(); } });
+document.addEventListener('click', e => { const el = e.target.closest('[data-ovper]'); if (el) { S.ovPer = el.dataset.ovper; render(); } });

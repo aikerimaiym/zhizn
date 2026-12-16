@@ -235,19 +235,19 @@ function budget(month) {
 // Перекладки хранятся как операции type '_pocket' {from, to, amount} ('' = «Свободно»).
 // Гибкие карманы: остаток прошлых месяцев возвращается в «Свободно» (учитывается только текущий месяц).
 const POCKET_KINDS = {
-  mandatory: { l: 'Обязательный', i: '🔒', d: 'остаток остаётся; на перерасход не берётся' },
-  saving: { l: 'Накопительный', i: '📦', d: 'остаток копится (годовые и сезонные траты); на перерасход — только вручную' },
-  flexible: { l: 'Гибкий', i: '🌿', d: 'остаток в конце месяца возвращается в «Свободно»; экономия может покрыть перерасход' },
-  buffer: { l: 'Буфер', i: '🛟', d: 'до 10% месячного плана; покрывает перерасход последним' },
-  protected: { l: 'Защищённый', i: '🛡', d: 'никогда не берётся автоматически' },
-  goal: { l: 'Цель', i: '🎯', d: 'копится на цель (раздел «Цели»); на перерасход не берётся' },
+  mandatory: { l: 'Обязательный', i: '', d: 'остаток остаётся; на перерасход не берётся' },
+  saving: { l: 'Накопительный', i: '', d: 'остаток копится (годовые и сезонные траты); на перерасход — только вручную' },
+  flexible: { l: 'Гибкий', i: '', d: 'остаток в конце месяца возвращается в «Свободно»; экономия может покрыть перерасход' },
+  buffer: { l: 'Буфер', i: '', d: 'до 10% месячного плана; покрывает перерасход последним' },
+  protected: { l: 'Защищённый', i: '', d: 'никогда не берётся автоматически' },
+  goal: { l: 'Цель', i: '', d: 'копится на цель (раздел «Цели»); на перерасход не берётся' },
 };
 // ---------- Цели и накопления ----------
 // cfg.goals: [{ id, name, target, deadline, priority 1–5 (1 — главный), linkSavings, archived }]
 // Цель — карман типа 'goal' с именем 'goal:<id>'. Цель с linkSavings: накоплено = накопительные счета (подушка на депозите).
 const goals = () => S.cfg.goals || [];
 const gKey = g => 'goal:' + g.id;
-const pLabel = name => { if (!name) return 'Свободно'; if (name.startsWith('goal:')) { const g = goals().find(x => gKey(x) === name); return '🎯 ' + (g ? g.name : 'цель'); } return name; };
+const pLabel = name => { if (!name) return 'Свободно'; if (name.startsWith('goal:')) { const g = goals().find(x => gKey(x) === name); return '' + (g ? g.name : 'цель'); } return name; };
 function goalInfo(g, ps) {
   const t = today(), saved = r2(g.linkSavings ? ps.savings : ((ps.st[gKey(g)] || {}).bal || 0)), target = +g.target || 0, rest = r2(Math.max(0, target - saved));
   const months = g.deadline ? Math.max(1, Math.ceil(dDiff(g.deadline, t) / 30.44)) : 0;
@@ -418,7 +418,7 @@ function depositBlock(a, i, bal) {
       <p style="margin:4px 0">У депозитов разные правила: в одни можно и класть, и снимать в любой момент; в другие можно только класть до конца срока; в третьи нельзя ни то, ни другое. Обычно банки называют их «несрочный», «срочный» и «сберегательный», но точные правила — в твоём договоре.</p>
       <p style="margin:4px 0">Приложение предупредит, если ты записываешь операцию, которая нарушает условия (например, снятие до окончания срока — банк может не начислить проценты).</p>
     </div></details>
-    ${S.closeAcc === a.name ? closeDepForm(a, bal) : `<button class="btn small light" data-closeacc="${esc(a.name)}" style="margin-top:8px">🔒 Закрыть депозит</button>`}
+    ${S.closeAcc === a.name ? closeDepForm(a, bal) : `<button class="btn small light" data-closeacc="${esc(a.name)}" style="margin-top:8px">Закрыть депозит</button>`}
     </div>`;
 }
 const WITHDRAW = { free: 'можно в любой момент', partial: 'частично (до неснижаемого остатка)', no: 'нельзя до окончания срока' };
@@ -448,7 +448,7 @@ function depositRuleWarn(o) {
 // Закрытие депозита: последние проценты (если есть) + перевод всего остатка на выбранный счёт; счёт уходит в «Закрытые»
 function closeDepForm(a, bal) {
   const same = openAccs().filter(x => x.name !== a.name && accCur(x) === accCur(a));
-  return `<div class="card" style="padding:8px 10px;margin-top:8px"><b>🔒 Закрытие депозита</b>
+  return `<div class="card" style="padding:8px 10px;margin-top:8px"><b>Закрытие депозита</b>
     <div class="muted">Сейчас на нём ${fmt(bal, accCur(a))}. Если при закрытии банк начислил последние проценты — впиши их, они запишутся доходом.</div>
     <div class="grid2"><div><label class="f">Последние проценты</label><input class="in" id="clInt" inputmode="decimal" placeholder="0"></div><div><label class="f">Дата закрытия</label><input class="in" type="date" id="clDate" value="${today()}"></div></div>
     ${same.length ? `<label class="f">Куда перевести все деньги</label><select class="in" id="clTo">${same.map(x => `<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('')}</select>
@@ -479,7 +479,7 @@ function askModal(body, btns) {
 function startRecord() {
   const accs = S.cfg.accounts, any = accs.some(startSaved);
   const tot = totals(Object.fromEntries(accs.map(a => [a.name, startSaved(a) ? +a.start || 0 : 0]))).total;
-  return `<details class="card" style="padding:4px 12px"><summary style="font-weight:600">📜 С чего начался учёт</summary>
+  return `<details class="card" style="padding:4px 12px"><summary style="font-weight:600">С чего начался учёт</summary>
     <div class="muted" style="margin-bottom:6px">Точка отсчёта: что было на счетах ${dRu(S.cfg.startDate)}. Её нельзя изменить — если что-то было введено неверно, это исправляется сверкой с банком.</div>
     <table class="t">${accs.map(a => `<tr><td>${esc(a.name)}${a.closed ? ' <span class="sub">· закрыт</span>' : ''}<div class="sub">${startSaved(a) ? (a.startSavedAt ? 'сохранён ' + dRu(a.startSavedAt) : 'закреплён') : 'ещё не сохранён'}</div></td><td>${startSaved(a) ? fmt(+a.start || 0, accCur(a)) : '–'}</td></tr>`).join('')}
     ${any ? `<tr><th>Итого</th><th>${money(tot)}</th></tr>` : ''}</table></details>`;
@@ -491,10 +491,10 @@ function reconField(a, i, bal) {
   return `<label class="f">Сверка с банком · ${last}</label>
     <div class="grid2"><input class="in" id="rc${i}" inputmode="decimal" placeholder="сколько в банке сейчас"><button class="btn small" data-recon="${i}" style="margin:0">Сверить</button></div>
     ${pend ? `<div class="err" style="margin-top:6px">Сверка ${pend.date.split('-').reverse().join('.')}: в банке ${fmt(pend.bank, accCur(a))}, по учёту было ${fmt(pend.calc, accCur(a))} — разница ${(pend.bank - pend.calc > 0 ? '+' : '−') + fmt(Math.abs(pend.bank - pend.calc), accCur(a))}.
-      <div><button class="btn small" data-reconfix="${i}" style="margin:4px 4px 0 0">${pend.bank > pend.calc ? '💰 Нашла средства: внести +' : 'Внести списание −'}${fmt(Math.abs(pend.bank - pend.calc), accCur(a))}</button><button class="btn small light" data-reconok="${i}" style="margin:4px 0 0">Найду пропущенную операцию сама</button></div></div>` : ''}`;
+      <div><button class="btn small" data-reconfix="${i}" style="margin:4px 4px 0 0">${pend.bank > pend.calc ? 'Нашла средства: внести +' : 'Внести списание −'}${fmt(Math.abs(pend.bank - pend.calc), accCur(a))}</button><button class="btn small light" data-reconok="${i}" style="margin:4px 0 0">Найду пропущенную операцию сама</button></div></div>` : ''}`;
 }
 function closedAccRow(a, i) {
-  return `<div class="row"><span class="sub">🔒 ${esc(a.name)} · закрыт ${a.closedAt ? a.closedAt.split('-').reverse().join('.') : ''}</span><button class="btn small light" data-reopen="${i}" style="margin:0">Открыть снова</button></div>`;
+  return `<div class="row"><span class="sub">${esc(a.name)} · закрыт ${a.closedAt ? a.closedAt.split('-').reverse().join('.') : ''}</span><button class="btn small light" data-reopen="${i}" style="margin:0">Открыть снова</button></div>`;
 }
 // Ожидаемые проценты как «поступления» в календаре платежей (не редактируются — считаются из счёта)
 function interestPayments() {
@@ -570,7 +570,7 @@ function payCalendar(from, to) {
   }
   return rows.sort((a, b) => a.due.localeCompare(b.due));
 }
-const PAY_ST = { skipped: ['—', 'начисления не было'], paid: ['✅', 'оплачено'], partial: ['◐', 'частично'], overdue: ['⚠', 'просрочено'], soon: ['⏳', 'скоро'], planned: ['📅', 'по плану'] };
+const PAY_ST = { skipped: ['—', 'начисления не было'], paid: ['✓', 'оплачено'], partial: ['◐', 'частично'], overdue: ['⚠', 'просрочено'], soon: ['', 'скоро'], planned: ['', 'по плану'] };
 // Прогноз: сколько уйдёт и придёт за 7 и 30 дней и хватит ли денег до следующего поступления
 function payForecast() {
   const t = today(), cal = payCalendar(dAdd(t, -60), dAdd(t, 400)).filter(r => r.status !== 'paid' && r.status !== 'skipped');
@@ -587,7 +587,7 @@ function payForecast() {
 //               rate (% годовых), monthly (платёж в месяц), day (день платежа), account (с какого счёта платить), archived }]
 // Остаток = введённый остаток − платежи после ввода («Я вернула долг» / «Мне вернули долг») + новые займы («Заём получен» / «Заём выдан»).
 // cfg.assets: [{ id, name, kind, value }] — имущество по оценке.
-const DEBT_KINDS = { installment: '🧾 Рассрочка', credit: '🏦 Кредит', loan: '🤝 Заём у человека', lent: '💸 Я дала в долг' };
+const DEBT_KINDS = { installment: 'Рассрочка', credit: 'Кредит', loan: 'Заём у человека', lent: 'Я дала в долг' };
 const ASSET_KINDS = ['Недвижимость', 'Автомобиль', 'Техника', 'Украшения', 'Другое'];
 const debts = () => (S.cfg.debts || []).filter(d => !d.archived);
 const assets = () => S.cfg.assets || [];
@@ -666,7 +666,7 @@ function renderCapital() {
   ${hist.length > 1 ? `<h2>Как менялся капитал</h2><div class="card">${hist.map(h => `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between"><span>${mlabel(h.M)}</span><b class="${h.net < 0 ? 'neg' : ''}">${money(h.net)}</b></div><div class="bar"><i style="width:${Math.max(2, Math.abs(h.net) / maxNet * 100)}%;${h.net < 0 ? 'background:var(--red)' : ''}"></i></div></div>`).join('')}
     <div class="sub" style="padding:6px 0">Имущество — по текущей оценке.${hist.length >= 2 ? ` За период: ${(hist[hist.length - 1].net - hist[0].net >= 0 ? '+' : '−') + money(Math.abs(hist[hist.length - 1].net - hist[0].net))}` : ''}</div></div>` : ''}
   <h2>Мои долги</h2>
-  ${mine.length ? mine.map(debtCard).join('') : '<div class="card"><div class="row muted">Долгов нет 🎉 Если есть рассрочка или кредит — добавь ниже.</div></div>'}
+  ${mine.length ? mine.map(debtCard).join('') : '<div class="card"><div class="row muted">Долгов нет. Если есть рассрочка или кредит — добавь ниже.</div></div>'}
   ${lent.length ? `<h2>Мне должны</h2>${lent.map(debtCard).join('')}` : ''}
   <h2>${ed ? 'Правка долга' : 'Добавить долг'}</h2>
   <div class="card" style="padding:10px 12px">
@@ -761,10 +761,10 @@ function debtCard(i) {
   const paid = +d.balance > 0 ? Math.min(1, 1 - i.rest / Math.max(+d.balance, i.rest)) : 1;
   return `<div class="card" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${DEBT_KINDS[d.kind].split(' ')[0]} ${esc(d.name)}</b><b class="${lent ? 'pos' : 'neg'}">${money(i.rest)}</b></div>
     <div class="bar"><i style="width:${paid * 100}%;background:var(--greenInk)"></i></div>
-    <div class="sub" style="margin-top:4px">${i.done ? (lent ? '🎉 вернули полностью' : '🎉 погашен') : info}</div>
+    <div class="sub" style="margin-top:4px">${i.done ? (lent ? 'вернули полностью' : 'погашен') : info}</div>
     ${+d.limit > 0 ? `<div class="sub">Лимит: использовано ${money(limitUsed(d))} из ${money(d.limit)} · свободно ${money(Math.max(0, d.limit - limitUsed(d)))}</div>` : ''}
     ${debtOver(d) > 0 ? `<div class="warn" style="margin-top:6px">${lent ? `Вернули на <b>${money(debtOver(d))}</b> больше, чем были должны.` : `Ты вернула на <b>${money(debtOver(d))}</b> больше своего долга.`} Что это за деньги?
-      <div>${lent ? `<button class="btn small" data-dover="${d.id}|help" style="margin:6px 4px 0 0">🎁 Подарок / помощь</button><button class="btn small light" data-dover="${d.id}|owe" style="margin:6px 0 0">Теперь я должна вернуть</button>`
+      <div>${lent ? `<button class="btn small" data-dover="${d.id}|help" style="margin:6px 4px 0 0">Подарок / помощь</button><button class="btn small light" data-dover="${d.id}|owe" style="margin:6px 0 0">Теперь я должна вернуть</button>`
         : `<button class="btn small" data-dover="${d.id}|gift" style="margin:6px 4px 0 0">Это мой подарок (расход)</button><button class="btn small light" data-dover="${d.id}|lend" style="margin:6px 0 0">Теперь должны мне</button>`}</div></div>` : ''}
     <div>${i.done ? '' : `<button class="btn small" data-dpay="${d.id}">${lent ? 'Мне вернули' : 'Внести платёж'}</button>`}<button class="btn small light" data-dedit="${d.id}">✎</button></div></div>`;
 }
@@ -813,7 +813,7 @@ function setTab(t) {
 function render() {
   const im = $('#intModal'); if (im) im.remove();
   $('#mLabel').textContent = mlabel(S.month);
-  $('#monthBar').style.visibility = (!FIN_TABS.includes(S.tab) || S.tab === 'goals' || (S.tab === 'analytics' && anState().p !== 'm') || (S.tab === 'history' && S.hf && S.hf.per !== 'month')) ? 'hidden' : 'visible';
+  $('#monthBar').style.display = (!FIN_TABS.includes(S.tab) || S.tab === 'goals' || (S.tab === 'analytics' && anState().p !== 'm') || (S.tab === 'history' && S.hf && S.hf.per !== 'month')) ? 'none' : '';
   document.body.dataset.tab = S.tab;
   const bs = $('#brandSub'); if (bs) bs.textContent = S.tab === 'budget' && S.btab === 'capital' ? 'Долги и активы' : S.tab === 'budget' && S.btab === 'tools' ? 'Инструменты' : TITLES[S.tab] || '';
   ({ overview: renderOverview, history: renderHistory, add: renderAdd, budget: renderBudget, more: renderMore, analytics: renderAnalytics, goals: renderGoals, report: renderReport,
@@ -844,14 +844,14 @@ function renderOverview() {
   // Сверка: незакрытое расхождение (снимок на момент сверки, а не «живая» цифра) и напоминание раз в неделю
   openAccs().filter(a => a.reconPending).forEach(a => { const p = a.reconPending; warns.push(['warn', `⚠ ${a.name}: при сверке ${p.date.split('-').reverse().join('.')} в банке было ${fmt(p.bank, accCur(a))}, по учёту ${fmt(p.calc, accCur(a))} — «Настройки → Счета»: найди операцию или внеси корректировку`, 'acc:' + a.name]); });
   const toRecon = live().length ? openAccs().filter(a => !isMetal(accCur(a)) && !a.reconPending && accHasOps(a) && (!a.reconciledAt || dDiff(today(), a.reconciledAt) >= 7)) : [];
-  if (toRecon.length) warns.push(['info', `🔎 Пора сверить с банком: ${toRecon.map(a => a.name).join(', ')} — «Настройки → Счета → Сверить» (раз в неделю)`, 'acc:' + toRecon[0].name]);
+  if (toRecon.length) warns.push(['info', `Пора сверить с банком: ${toRecon.map(a => a.name).join(', ')} — «Настройки → Счета → Сверить» (раз в неделю)`, 'acc:' + toRecon[0].name]);
   void now;
   if (ps.free < 0) warns.push(['warn', `⚠ Карманы больше, чем денег, на ${money(-ps.free)} — «План → Карманы»`, 'pockets']);
-  S.cfg.accounts.filter(a => !a.closed && depEnd(a) && dDiff(depEnd(a), today()) > 0 && dDiff(depEnd(a), today()) <= 30).forEach(a => warns.push(['info', a.autoRenew ? `🔄 Депозит «${a.name}» заканчивается ${depEnd(a).split('-').reverse().join('.')} и продлится автоматически — в этот день проверь новую ставку` : `🏦 Депозит «${a.name}» заканчивается ${depEnd(a).split('-').reverse().join('.')} — реши: продлить, переоформить или забрать`, 'acc:' + a.name]));
+  S.cfg.accounts.filter(a => !a.closed && depEnd(a) && dDiff(depEnd(a), today()) > 0 && dDiff(depEnd(a), today()) <= 30).forEach(a => warns.push(['info', a.autoRenew ? `Депозит «${a.name}» заканчивается ${depEnd(a).split('-').reverse().join('.')} и продлится автоматически — в этот день проверь новую ставку` : `Депозит «${a.name}» заканчивается ${depEnd(a).split('-').reverse().join('.')} — реши: продлить, переоформить или забрать`, 'acc:' + a.name]));
   if (allPayments().length) {
     const pf = payForecast(), soon = payCalendar(today(), dAdd(today(), 3)).filter(r => r.p.kind === 'out' && r.status !== 'paid');
     pf.overdue.forEach(r => warns.push(['warn', `⚠ Просрочен платёж «${r.p.name}» (${dHuman(r.due)}) — ${money(r.left)}`, 'pay']));
-    soon.forEach(r => warns.push(['info', `📅 Скоро платёж «${r.p.name}»: ${dHuman(r.due)}, ${money(r.left)}`, 'pay']));
+    soon.forEach(r => warns.push(['info', `Скоро платёж «${r.p.name}»: ${dHuman(r.due)}, ${money(r.left)}`, 'pay']));
     if (!pf.enough) warns.push(['warn', `⚠ ${pf.next ? 'До «' + pf.next.p.name + '»' : 'За 30 дней'} платежей на ${money(pf.need)}, на счетах ${money(pf.cash)} — не хватает ${money(pf.need - pf.cash)}`, 'pay']);
   }
   const buf = ps.list.find(p => p.kind === 'buffer'), bufT = r2(0.1 * ps.planTotal);
@@ -865,15 +865,14 @@ function renderOverview() {
   if (goals().some(g => !g.archived)) {
     const gsum = goalsSummary(pocketState(mkey(today())));
     gsum.infos.filter(i => i.late).slice(0, 2).forEach(i => warns.push(['warn', `⚠ Срок цели «${i.g.name}» прошёл — осталось накопить ${money(i.rest)}. Поменяй срок или сумму в «Цели»`, 'goals']));
-    gsum.infos.filter(i => !i.done && !i.late && i.g.deadline && !i.onTrack).slice(0, 2).forEach(i => warns.push(['info', `🎯 Цель «${i.g.name}» отстаёт: нужно ${money(i.need)}/мес${i.pace ? ', сейчас ' + money(i.pace) + '/мес' : ''}`, 'goals']));
-    if (gsum.extra > 0) warns.push(['info', `🎯 Чтобы успеть ко всем целям, не хватает ${money(gsum.extra)} в месяц`, 'goals']);
+    gsum.infos.filter(i => !i.done && !i.late && i.g.deadline && !i.onTrack).slice(0, 2).forEach(i => warns.push(['info', `Цель «${i.g.name}» отстаёт: нужно ${money(i.need)}/мес${i.pace ? ', сейчас ' + money(i.pace) + '/мес' : ''}`, 'goals']));
+    if (gsum.extra > 0) warns.push(['info', `Чтобы успеть ко всем целям, не хватает ${money(gsum.extra)} в месяц`, 'goals']);
   }
   if (!bud.plan) warns.push(['info', 'ℹ План на месяц пуст — задай «План в месяц» в разделе «Настройки → Категории»', 'cat']);
   const noStart = openAccs().filter(a => !startSaved(a));
   if (noStart.length) warns.push(['info', `ℹ Сохрани начальный остаток: ${noStart.map(a => a.name).join(', ')} — «Настройки → Счета»`, 'acc:' + noStart[0].name]);
   const sw = syncWarn(); if (sw) warns.push(sw);
   if (!warns.length) warns.push(['ok', '✓ Всё в порядке']);
-  setTimeout(() => { if (S.tab === 'overview' && !$('[data-ovper]')) $('#view').insertAdjacentHTML('beforeend', periodHtml()); });
   $('#view').innerHTML = homeHtml(m, { ps, total, sav, inc, help, exp, bud, warns, b });
   document.querySelectorAll('[data-go]').forEach(el => el.onclick = () => goTo(el.dataset.go));
   bindHome();
@@ -896,7 +895,6 @@ function interestModal() {
   const c = accCur(a), est = interestMonthly(a, balances()[a.name]);
   const el = document.createElement('div'); el.id = 'intModal'; el.className = 'modal';
   el.innerHTML = `<div class="modal-box">
-    <div style="font-size:34px">💰</div>
     <b style="font-size:17px">Подтвердите поступление процентов</b>
     <div class="muted" style="margin:6px 0">на депозит «${esc(a.name)}» за ${dHuman(r.due)}<br>Сумма рассчитана по ставке ${fmtPct(nominalRate(a))}. Если в банке пришло другое — поменяй.</div>
     <input class="amount" id="imAmt" inputmode="decimal" value="${String(est).replace('.', ',')}">
@@ -929,8 +927,8 @@ function maturityHtml() {
     const end = depEnd(a), c = accCur(a), bal = balances()[a.name], ui = (S.matUI && S.matUI.acc === a.name) ? S.matUI.mode : '';
     const same = S.cfg.accounts.filter(x => !x.closed && x.name !== a.name && accCur(x) === c);
     const head = a.autoRenew
-      ? `🔄 <b>Срок депозита «${esc(a.name)}» закончился ${end.split('-').reverse().join('.')}.</b> Банк продлевает его автоматически. Проверь новые условия: после продления ставка и дата окончания могут быть другими.`
-      : `🏦 <b>Срок депозита «${esc(a.name)}» закончился ${end.split('-').reverse().join('.')}.</b> На нём ${fmt(bal, c)}. Что делать со средствами?`;
+      ? `<b>Срок депозита «${esc(a.name)}» закончился ${end.split('-').reverse().join('.')}.</b> Банк продлевает его автоматически. Проверь новые условия: после продления ставка и дата окончания могут быть другими.`
+      : `<b>Срок депозита «${esc(a.name)}» закончился ${end.split('-').reverse().join('.')}.</b> На нём ${fmt(bal, c)}. Что делать со средствами?`;
     const renewForm = `<div class="grid2"><div><label class="f">Новая дата окончания (как в банке)</label><input class="in" type="date" id="matEnd" value="${nextEnd(a)}"></div>
       <div><label class="f">Номинальная, %</label><input class="in" id="matRate" inputmode="decimal" value="${a.rate || ''}"></div></div>
       <label class="f">Эффективная (ГЭСВ), %</label><input class="in" id="matEff" inputmode="decimal" value="${a.rateEff || ''}">
@@ -940,9 +938,9 @@ function maturityHtml() {
       <button class="btn small" data-mat="moveOk|${esc(a.name)}">Перевести</button>` : `<div class="muted">Нет другого счёта в этой валюте — добавь его в «Настройки → Счета».</div>`;
     return `<div class="card" style="padding:10px 12px;border:2px solid var(--lilac2)">${head}
       <div class="seg" style="margin-top:8px">
-        <button class="chip ${ui === 'renew' ? 'on' : ''}" data-mat="renew|${esc(a.name)}">${a.autoRenew ? '✓ Продлён — подтвердить' : '🔄 Продлить'}</button>
-        <button class="chip ${ui === 'move' ? 'on' : ''}" data-mat="move|${esc(a.name)}">💳 Перевести на счёт</button>
-        <button class="chip" data-mat="close|${esc(a.name)}">🔒 Закрыть депозит</button>
+        <button class="chip ${ui === 'renew' ? 'on' : ''}" data-mat="renew|${esc(a.name)}">${a.autoRenew ? '✓ Продлён — подтвердить' : 'Продлить'}</button>
+        <button class="chip ${ui === 'move' ? 'on' : ''}" data-mat="move|${esc(a.name)}">Перевести на счёт</button>
+        <button class="chip" data-mat="close|${esc(a.name)}">Закрыть депозит</button>
         ${a.autoRenew ? '' : `<button class="chip" data-mat="open|${esc(a.name)}">Оставить без срока</button>`}
         <button class="chip" data-mat="later|${esc(a.name)}">Позже</button></div>
       ${ui === 'renew' ? renewForm : ui === 'move' ? moveForm : ''}</div>`;
@@ -989,62 +987,6 @@ function catBar(c) {
 }
 
 // ---------- История ----------
-function renderHistory() {
-  const f = S.hf || (S.hf = { per: 'month', from: '', to: '', type: '', cat: '', acc: '', person: '' });
-  const q = S.q.toLowerCase();
-  const inPer = o => f.per === 'all' ? true : f.per === 'range' ? (!f.from || o.date >= f.from) && (!f.to || o.date <= f.to) : mkey(o.date) === S.month;
-  const list = live().filter(o => !isPocketOp(o) && inPer(o) && (!f.type || o.type === f.type) && (!f.cat || o.cat === f.cat) && (!f.acc || o.account === f.acc || o.to === f.acc) && (!f.person || o.person === f.person))
-    .filter(o => !q || [o.type, o.cat, o.sub, o.person, o.comment, o.account, String(o.amount)].join(' ').toLowerCase().includes(q))
-    .sort((a, b) => (b.date + b.createdAt).localeCompare(a.date + a.createdAt));
-  const nF = ['type', 'cat', 'acc', 'person'].filter(k => f[k]).length + (f.per !== 'month' ? 1 : 0);
-  let inS = 0, outS = 0;
-  for (const o of list) { const T = TYPE[o.type]; if (validate(o) || !T || T.to) continue; if (T.sign > 0) inS += opBase(o); else outS += opBase(o); }
-  const cats = [...new Set([...S.cfg.exp.map(c => c.cat), ...S.cfg.inc.map(c => c.cat)])];
-  const sel = (k, opts) => `<select class="in" data-hf="${k}"><option value="">Все</option>${opts.map(v => `<option ${v === f[k] ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
-  let html = `<input class="in search" id="q" placeholder="Поиск: категория, где/что, сумма…" value="${esc(S.q)}">
-  <details class="card" id="hfBox" ${S.hfOpen ? 'open' : ''} style="padding:4px 12px"><summary style="font-weight:600">⚙ Фильтры${nF ? ` <span class="sub">(${nF})</span>` : ''}</summary>
-    <div class="seg">${[['month', 'Месяц'], ['range', 'Свои даты'], ['all', 'Всё время']].map(([k, l]) => `<button class="chip ${f.per === k ? 'on' : ''}" data-hper="${k}">${l}</button>`).join('')}</div>
-    ${f.per === 'month' ? '<div class="muted" style="margin-top:4px">Месяц — стрелками вверху</div>' : ''}
-    ${f.per === 'range' ? `<div class="grid2"><div><label class="f">С</label><input class="in" type="date" id="hfFrom" value="${f.from}"></div><div><label class="f">По</label><input class="in" type="date" id="hfTo" value="${f.to}"></div></div>` : ''}
-    <div class="grid2"><div><label class="f">Тип</label>${sel('type', TYPES.map(x => x.t))}</div><div><label class="f">Категория</label>${sel('cat', cats)}</div></div>
-    <div class="grid2"><div><label class="f">Счёт</label>${sel('acc', S.cfg.accounts.map(a => a.name))}</div><div><label class="f">Человек</label>${sel('person', S.cfg.people.map(p => p.name))}</div></div>
-    ${nF ? '<button class="btn small light" id="hfReset" style="margin-bottom:8px">Сбросить фильтры</button>' : '<div style="height:8px"></div>'}
-  </details>
-  <div class="hsum">Найдено: <b>${list.length}</b> · пришло <b class="pos">+${money(inS)}</b> · ушло <b class="neg">−${money(outS)}</b><div class="sub">без переводов между своими счетами и ошибочных операций</div></div>`;
-  const after = runningBalances();
-  let day = '';
-  if (!list.length) html += `<div class="card"><div class="row muted">${nF || q ? 'Ничего не найдено — поменяй фильтры или поиск.' : 'В этом месяце операций нет. Нажми «+».'}</div></div>`;
-  const seenG = new Set();
-  for (const o of list) {
-    if (o.groupId) { if (seenG.has(o.groupId)) continue; seenG.add(o.groupId); }
-    if (o.date !== day) { if (day) html += '</div>'; day = o.date; const d = new Date(o.date + 'T00:00'); html += `<div class="day">${d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long', ...(f.per !== 'month' ? { year: 'numeric' } : {}) })}</div><div class="card">`; }
-    const T = TYPE[o.type], err = validate(o);
-    const sign = !T ? '' : T.to ? '⇄ ' : T.sign > 0 ? '+' : '−';
-    const grp = o.groupId ? live().filter(x => x.groupId === o.groupId) : null, gByAcc = grp && new Set(grp.map(x => x.account)).size > 1;
-    let what = T && T.grp ? `${o.cat} · ${o.sub}` : (o.person || (T && T.to ? `${o.account} → ${o.to}` : o.type));
-    if (grp) what = gByAcc ? `💳 ${o.cat} · ${o.sub} · ${grp.length} счёта` : `🧾 Чек: ${[...new Set(grp.map(x => x.sub || x.cat))].join(', ')}`;
-    if (o.refund) what = `↩ Возврат · ${o.cat} · ${o.sub}`;
-    const c = curOf(o.account), gsum = grp ? r2(grp.reduce((a, x) => a + x.amount, 0)) : o.amount;
-    const amt = T && T.fx ? `−${fmt(o.amount, c)}<br>+${fmt(o.amountTo, curOf(o.to))}` : o.refund ? '+' + fmt(-o.amount, c) : sign + fmt(gsum, c);
-    const eq = T && !T.to && c !== baseCur() ? `<div class="sub">≈ ${money(opBase(o))}</div>` : '';
-    // остаток после операции; у чека — после последней его части, по каждому счёту
-    const rest = {};
-    for (const x of (grp || [o]).slice().sort((a, y) => String(a.createdAt).localeCompare(String(y.createdAt)))) Object.assign(rest, after[x.id]);
-    const restKeys = Object.keys(rest);
-    const restHtml = restKeys.map(n => `<div class="sub">остаток${restKeys.length > 1 ? ' ' + esc(n) : ''}: ${fmt(rest[n], curOf(n))}</div>`).join('');
-    html += `<div class="row" data-id="${o.id}" style="cursor:pointer"><div style="flex:1;min-width:0"><div class="t">${esc(what)}</div><div class="sub">${o.origCur ? esc(fmt(o.origAmount, o.origCur)) + ' · ' : ''}${esc(o.refund ? 'Возврат покупки' : o.type)} · ${esc(grp && gByAcc ? grp.map(x => x.account).join(' + ') : o.account)}${o.comment ? ' · ' + esc(o.comment) : ''}${err ? ' · <span class="neg">⚠ ' + esc(err) + '</span>' : ''}</div></div><div style="text-align:right;white-space:nowrap"><b class="${o.refund ? 'pos' : T && !T.to ? (T.sign > 0 ? 'pos' : 'neg') : ''}">${amt}</b>${eq}${restHtml}</div></div>`;
-  }
-  if (day) html += '</div>';
-  $('#view').innerHTML = html + deletedHtml();
-  $('#q').addEventListener('input', e => { S.q = e.target.value; const p = e.target.selectionStart; renderHistory(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); });
-  $('#hfBox').addEventListener('toggle', e => { S.hfOpen = e.target.open; });
-  document.querySelectorAll('[data-hper]').forEach(b => b.onclick = () => { f.per = b.dataset.hper; if (f.per === 'range' && !f.from) { f.from = S.month + '-01'; f.to = today(); } render(); });
-  document.querySelectorAll('[data-hf]').forEach(el => el.onchange = () => { f[el.dataset.hf] = el.value; renderHistory(); });
-  if ($('#hfFrom')) { $('#hfFrom').onchange = e => { f.from = e.target.value; renderHistory(); }; $('#hfTo').onchange = e => { f.to = e.target.value; renderHistory(); }; }
-  if ($('#hfReset')) $('#hfReset').onclick = () => { S.hf = null; render(); };
-  document.querySelectorAll('[data-id]').forEach(r => r.addEventListener('click', () => { const o = S.ops.find(x => x.id === r.dataset.id); S.edit = o.id; S.editGroup = o.groupId || null; S.draft = o.groupId ? groupDraft(o.groupId) : { ...o }; S.autoHint = ''; setTab('add'); }));
-}
-
 // ---------- Новая операция / правка ----------
 function newDraft() { const open = openAccs(); return { type: 'Расход', date: today(), account: (open.some(a => a.name === lastAcc.get()) ? lastAcc.get() : (open[0] || S.cfg.accounts[0]).name), cat: '', sub: '', amount: '', amountTo: '', rate: '', person: '', to: '', comment: '' }; }
 function renderAdd() {
@@ -1078,7 +1020,7 @@ function renderAdd() {
   ${curRowHtml(d)}
   <label class="f">Где или что <span class="muted">(необязательно)</span></label>
   <input class="in" id="comment" list="cmtList" autocomplete="off" value="${esc(d.comment)}" placeholder="Магнум, кофе, такси…"><datalist id="cmtList">${commentList().map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-  ${S.autoHint ? `<div class="muted" style="margin-top:4px">✨ ${esc(S.autoHint)}</div>` : ''}
+  ${S.autoHint ? `<div class="muted" style="margin-top:4px">${esc(S.autoHint)}</div>` : ''}
   ${d.split === 'cat' ? '' : `${cats.length ? `<label class="f">Категория</label><div class="tiles">${cats.map(c => `<div class="tile ${c === d.cat ? 'on' : ''}" data-cat="${esc(c)}">${esc(c)}</div>`).join('')}</div>` : ''}
   ${subs.length ? `<label class="f">Подкатегория</label><div class="seg">${subs.map(s => `<button class="chip ${s === d.sub ? 'on' : ''}" data-sub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}`}
   ${d.type === 'Расход' ? splitBlock(d) : ''}
@@ -1091,7 +1033,7 @@ function renderAdd() {
     <div><label class="f">Дата</label><input class="in" type="date" id="date" value="${d.date}"></div></div>
   ${T.to ? `<label class="f">На счёт</label><select class="in" id="to"><option value="">—</option>${S.cfg.accounts.filter(a => !a.closed || a.name === d.to).map(a => `<option value="${esc(a.name)}" ${a.name === d.to ? 'selected' : ''}>${esc(a.name)}${accCur(a) !== baseCur() ? ' · ' + accCur(a) : ''}</option>`).join('')}</select>` : ''}
   ${fxRow}${rateRow}
-  ${S.edit ? '' : `<label class="f" style="font-size:13px;color:var(--ink)"><input type="checkbox" id="favAdd" ${d.fav ? 'checked' : ''}> ⭐ Добавить в избранное — потом вводится в одно касание</label>`}
+  ${S.edit ? '' : `<label class="f" style="font-size:13px;color:var(--ink)"><input type="checkbox" id="favAdd" ${d.fav ? 'checked' : ''}> Добавить в избранное — потом вводится в одно касание</label>`}
   ${editHistoryHtml()}
   <div class="err" id="err"></div>
   <button class="btn" id="save">${S.edit ? 'Сохранить изменения' : 'Сохранить'}</button>
@@ -1190,12 +1132,12 @@ function renderAdd() {
 async function softDelete(ids, extra) { const now = Date.now(); for (const id of ids) { const i = S.ops.findIndex(x => x.id === id); if (i < 0) continue; S.ops[i] = { ...S.ops[i], deleted: true, updatedAt: now, device: DEVICE, ...extra }; await DB.put(S.ops[i]); } }
 function splitBlock(d) {
   if (d.cur) return '';
-  if (!d.split) return `<div class="seg" style="margin-top:8px"><button class="chip" id="splitCat">✂ Разделить чек по категориям</button><button class="chip" id="splitAcc">💳 Оплата с нескольких счетов</button></div>`;
+  if (!d.split) return `<div class="seg" style="margin-top:8px"><button class="chip" id="splitCat">Разделить чек по категориям</button><button class="chip" id="splitAcc">Оплата с нескольких счетов</button></div>`;
   const total = num(d.amount), rows = d.split === 'cat' ? (d.parts || []) : (d.pays || []), used = r2(rows.reduce((a, r) => a + num(r.amount), 0)), left = r2(total - used);
   const catOpt = sel => S.cfg.exp.map(c => `<option ${c.cat === sel ? 'selected' : ''}>${esc(c.cat)}</option>`).join('');
   const subOpt = (cat, sel) => ((S.cfg.exp.find(c => c.cat === cat) || {}).subs || []).map(s => `<option ${s.name === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
   const accOpt = sel => openAccs().filter(a => accCur(a) === baseCur()).map(a => `<option ${a.name === sel ? 'selected' : ''}>${esc(a.name)}</option>`).join('');
-  return `<div class="card splitbox"><div class="mrow"><b>${d.split === 'cat' ? '✂ Чек по категориям' : '💳 Оплата с нескольких счетов'}</b><button class="mini-btn" id="splitOff">✕ отменить</button></div>
+  return `<div class="card splitbox"><div class="mrow"><b>${d.split === 'cat' ? 'Чек по категориям' : 'Оплата с нескольких счетов'}</b><button class="mini-btn" id="splitOff">✕ отменить</button></div>
     ${rows.map((r, i) => d.split === 'cat'
       ? `<div class="sprow"><select class="in" data-spcat="${i}"><option value="">категория</option>${catOpt(r.cat)}</select><select class="in" data-spsub="${i}"><option value="">подкатегория</option>${subOpt(r.cat, r.sub)}</select><input class="in" inputmode="decimal" data-spamt="${i}" value="${esc(r.amount)}" placeholder="сумма"><button class="mini-btn" data-spdel="${i}">✕</button></div>`
       : `<div class="sprow acc"><select class="in" data-spacc="${i}"><option value="">счёт</option>${accOpt(r.account)}</select><input class="in" inputmode="decimal" data-spamt="${i}" value="${esc(r.amount)}" placeholder="сумма"><button class="mini-btn" data-spdel="${i}">✕</button></div>`).join('')}
@@ -1238,7 +1180,7 @@ async function saveSplit(d) {
   for (const o of ops) { S.ops.push(o); await DB.put(o); }
   await softDelete(old, { replaced: true });   // старые части чека — не «удалённые»
   lastAcc.set(d.account); Sync.soon(); S.month = mkey(d.date);
-  toast(`🧾 Чек ${money(total)} сохранён: ${ops.length} части`);
+  toast(`Чек ${money(total)} сохранён: ${ops.length} части`);
   const wasEdit = !!S.edit; S.draft = null; S.edit = null; S.editGroup = null; S.autoHint = '';
   const back = S.backTab; S.backTab = null; setTab(wasEdit ? 'history' : (back || 'overview'));
 }
@@ -1259,7 +1201,7 @@ function quickRow() {
     const k = quickKey(o); if (fk.has(k) || seen.has(k)) continue; seen.add(k); rec.push(o); if (rec.length >= 4) break;
   }
   if (!favs.length && !rec.length) return '';
-  return `<div class="quick">${favs.map(f => `<button class="chip" data-qfav="${f.id}">⭐ ${esc(qLabel(f))}${f.amount ? ' · ' + fmt(f.amount, curOf(f.account)) : ''}</button>`).join('')}${rec.map(o => `<button class="chip" data-qrec="${o.id}">↺ ${esc(qLabel(o))} · ${fmt(o.amount, curOf(o.account))}</button>`).join('')}</div>`;
+  return `<div class="quick">${favs.map(f => `<button class="chip" data-qfav="${f.id}">${esc(qLabel(f))}${f.amount ? ' · ' + fmt(f.amount, curOf(f.account)) : ''}</button>`).join('')}${rec.map(o => `<button class="chip" data-qrec="${o.id}">↺ ${esc(qLabel(o))} · ${fmt(o.amount, curOf(o.account))}</button>`).join('')}</div>`;
 }
 function fillFrom(src, withAmount) {
   const d = newDraft();
@@ -1292,7 +1234,7 @@ function payLinkRow(d) {
   const fit = allPayments().filter(p => p.active !== false && p.kind === kind && (p.id === d.payId ||
     (d.type === 'Помощь' ? p.person && p.person === d.person : !p.person && p.cat === d.cat && p.sub === d.sub && d.sub)));
   if (!fit.length) return '';
-  return `<label class="f">Это оплата регулярного платежа?</label><div class="seg">${fit.map(p => `<button class="chip ${d.payId === p.id ? 'on' : ''}" data-paylink="${p.id}">📅 ${esc(p.name)}</button>`).join('')}<button class="chip ${!d.payId ? 'on' : ''}" data-paylink="">Нет</button></div>`;
+  return `<label class="f">Это оплата регулярного платежа?</label><div class="seg">${fit.map(p => `<button class="chip ${d.payId === p.id ? 'on' : ''}" data-paylink="${p.id}">${esc(p.name)}</button>`).join('')}<button class="chip ${!d.payId ? 'on' : ''}" data-paylink="">Нет</button></div>`;
 }
 function afterSaveText(o) {
   const T = TYPE[o.type], b = balances(), c = curOf(o.account);
@@ -1313,7 +1255,7 @@ const budgetSeg = () => {
   if (S.tab === 'goals') return '';
   const cur = S.btab || 'plan';
   if (cur === 'capital' || cur === 'tools') return '';
-  return `<div class="segbar" role="tablist">${[['plan', 'Бюджет'], ['pay', 'Платежи'], ['pockets', 'Карманы']].map(([k, l]) => `<button role="tab" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}" data-btab="${k}">${l}</button>`).join('')}</div>`;
+  return `<div class="segbar" role="tablist">${[['plan', 'Бюджеты'], ['pay', 'Календарь'], ['pockets', 'Карманы']].map(([k, l]) => `<button role="tab" aria-selected="${cur === k}" class="${cur === k ? 'on' : ''}" data-btab="${k}">${l}</button>`).join('')}</div>`;
 };
 function bindBudgetSeg() { document.querySelectorAll('[data-btab]').forEach(b => b.onclick = () => { S.btab = b.dataset.btab; S.dist = false; renderBudget(); }); }
 function renderBudget() { const b = S.btab === 'goals' ? (S.btab = 'plan') : S.btab || (S.btab = 'plan'); if (b === 'pockets') return renderPockets(); if (b === 'pay') return renderPayments(); if (b === 'tools') return renderTools(); if (b === 'capital') return renderCapital(); if (b === 'goals') return renderGoals(); return renderPlanFact(); }
@@ -1332,13 +1274,14 @@ function renderPayments() {
     ? `${f.enough ? '✓' : '⚠'} До «${esc(f.next.p.name)}» (${dHuman(f.next.due)}) платежей на ${money(f.need)}; на обычных счетах ${money(f.cash)} — ${f.enough ? 'хватит' : 'не хватит ' + money(f.need - f.cash)}.`
     : `${f.enough ? '✓' : '⚠'} За 30 дней платежей на ${money(f.need)}; на обычных счетах ${money(f.cash)}${f.enough ? ' — хватит' : ' — не хватит ' + money(f.need - f.cash)}. Добавь регулярные поступления (стипендию), чтобы видеть прогноз «до поступления».`}</div>
   ${f.overdue.length ? `<div class="warn">⚠ Просрочено: ${f.overdue.map(r => esc(r.p.name) + ' (' + dHuman(r.due) + ')').join(', ')}</div>` : ''}
-  <h2>Календарь</h2>
+  ${payGrid(S.month)}
+  <h2>Платежи по датам</h2>
   <div class="card">${shown.length ? shown.map(r => `<div class="row"><div style="flex:1;min-width:0"><div class="t">${PAY_ST[r.status][0]} ${esc(r.p.name)}</div><div class="sub">${dHuman(r.due)} · ${r.p.kind === 'in' && r.status === 'overdue' ? 'не пришло' : r.p.kind === 'in' && r.status === 'paid' ? 'пришло' : PAY_ST[r.status][1]}${r.status === 'partial' ? ' · осталось ' + money(r.left) : ''}${r.p.kind === 'in' ? ' · поступление' : ''}</div></div>
     <div style="text-align:right;white-space:nowrap"><b class="${r.p.kind === 'in' ? 'pos' : ''}">${r.p.kind === 'in' ? '+' : '−'}${money(r.p.amount)}</b>${r.status !== 'paid' && r.status !== 'skipped' ? `<br><button class="btn small light" data-paynow="${r.p.id}|${r.due}" style="margin:4px 0 0;padding:4px 10px">${r.p.kind === 'in' ? 'Пришло' : 'Оплатить'}</button>` : ''}</div></div>`).join('')
     : '<div class="row muted">Платежей пока нет. Добавь первый ниже — например, абонемент в зал, связь, рассрочку или стипендию.</div>'}</div>
   <h2>${ed ? 'Правка платежа' : 'Новый платёж'}</h2>
   <div class="card" style="padding:10px 12px">${payForm(p0, accOpts)}</div>
-  ${payments().length ? `<h2>Все платежи</h2><div class="card">${payments().map(p => `<div class="row"><div style="flex:1;min-width:0"><div class="t">${p.active === false ? '⏸ ' : ''}${esc(p.name)}</div><div class="sub">${p.kind === 'in' ? 'поступление' : 'платёж'} · ${esc(FREQS[p.freq] + (p.freq === 'months' ? ' (' + p.n + ')' : ''))} · ${p.freq === 'week' ? 'с ' + p.start.split('-').reverse().join('.') : p.freq === 'year' ? p.day + '.' + String(p.month).padStart(2, '0') : p.day + '-го'}${p.end ? ' · до ' + p.end.split('-').reverse().join('.') : ''}</div></div>
+  ${payments().length ? `<h2>Все платежи</h2><div class="card">${payments().map(p => `<div class="row"><div style="flex:1;min-width:0"><div class="t">${p.active === false ? '' : ''}${esc(p.name)}</div><div class="sub">${p.kind === 'in' ? 'поступление' : 'платёж'} · ${esc(FREQS[p.freq] + (p.freq === 'months' ? ' (' + p.n + ')' : ''))} · ${p.freq === 'week' ? 'с ' + p.start.split('-').reverse().join('.') : p.freq === 'year' ? p.day + '.' + String(p.month).padStart(2, '0') : p.day + '-го'}${p.end ? ' · до ' + p.end.split('-').reverse().join('.') : ''}</div></div>
     <div style="white-space:nowrap"><b>${money(p.amount)}</b> <button class="btn small light" data-payedit="${p.id}" style="margin:0;padding:4px 8px">✎</button></div></div>`).join('')}</div>` : ''}
   <details class="card" style="padding:4px 12px"><summary class="muted" style="font-weight:600">Как работают платежи?</summary><div class="muted" style="padding-bottom:8px">
     <p style="margin:4px 0"><b>Настраиваешь один раз</b>: «Зал — 15 000 ₸ каждый месяц 15-го». Приложение само считает следующие даты.</p>
@@ -1347,7 +1290,7 @@ function renderPayments() {
     <p style="margin:4px 0"><b>Поступления</b> (стипендия, зарплата, помощь) тоже можно добавить — тогда виден прогноз «хватит ли денег до следующего поступления».</p>
     <p style="margin:4px 0"><b>Рассрочка</b> — платёж «каждый месяц» с датой окончания.</p>
   </div></details>`;
-  bindBudgetSeg(); bindPayForm(p0);
+  bindBudgetSeg(); bindPayForm(p0); bindPayGrid();
   document.querySelectorAll('[data-payedit]').forEach(b => b.onclick = () => { S.payEdit = b.dataset.payedit; renderPayments(); setTimeout(() => $('#pfName') && $('#pfName').scrollIntoView({ block: 'center' }), 50); });
   document.querySelectorAll('[data-paynow]').forEach(b => b.onclick = () => payNow(...b.dataset.paynow.split('|')));
 }
@@ -1376,7 +1319,7 @@ function payForm(p, accOpts) {
   <div class="muted">Для того, что списывается само (подписка, абонемент). Вручную тогда не вноси. Только счёт в основной валюте.</div>
   <div class="err" id="pfErr"></div>
   <button class="btn" id="pfSave">${p.id ? 'Сохранить' : '+ Добавить платёж'}</button>
-  ${p.id ? `<button class="btn light" id="pfPause">${p.active === false ? '▶ Возобновить' : '⏸ Приостановить'}</button><button class="btn danger" id="pfDel">Удалить платёж</button><button class="btn light" id="pfCancel">Отмена</button>` : ''}`;
+  ${p.id ? `<button class="btn light" id="pfPause">${p.active === false ? '▶ Возобновить' : 'Приостановить'}</button><button class="btn danger" id="pfDel">Удалить платёж</button><button class="btn light" id="pfCancel">Отмена</button>` : ''}`;
 }
 function bindPayForm(p0) {
   const read = () => ({ ...(p0 || {}), kind: document.querySelector('[data-pfkind].on').dataset.pfkind, name: $('#pfName').value.trim(), amount: num($('#pfAmt').value), account: $('#pfAcc').value,
@@ -1407,20 +1350,20 @@ function bindPayForm(p0) {
 function renderPockets() {
   const M = S.month, ps = pocketState(M);
   const sug = S.dist ? suggestDistribution(M) : null;
-  const opts = (sel, withFree) => (withFree ? `<option value="">Свободно</option>` : '') + ps.list.filter(p => !p.linkSavings).map(p => `<option value="${esc(p.name)}" ${p.name === sel ? 'selected' : ''}>${esc((p.kind === 'goal' ? '🎯 ' : '') + (p.label || p.name))}</option>`).join('');
+  const opts = (sel, withFree) => (withFree ? `<option value="">Свободно</option>` : '') + ps.list.filter(p => !p.linkSavings).map(p => `<option value="${esc(p.name)}" ${p.name === sel ? 'selected' : ''}>${esc((p.kind === 'goal' ? '' : '') + (p.label || p.name))}</option>`).join('');
   const journal = live().filter(isPocketOp).sort((a, b) => b.createdAt - a.createdAt).slice(0, 12);
   $('#view').innerHTML = budgetSeg() + `
   <div class="cards">
     <div class="kpi ${ps.free < 0 ? 'powder' : 'lilac'}" data-why=""><div class="l">Свободно ⓘ</div><div class="v ${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</div><div class="s">не в карманах</div></div>
     <div class="kpi blue"><div class="l">В карманах</div><div class="v">${money(ps.inPockets)}</div><div class="s">с назначением</div></div>
-    <div class="kpi green"><div class="l">🛡 Подушка</div><div class="v">${money(ps.savings)}</div><div class="s">накопительные счета</div></div>
+    <div class="kpi green"><div class="l">Подушка</div><div class="v">${money(ps.savings)}</div><div class="s">накопительные счета</div></div>
     <div class="kpi powder"><div class="l">Всего</div><div class="v">${money(ps.total)}</div><div class="s">${mlabel(M)}</div></div>
   </div>
   ${ps.free < 0 ? `<div class="warn">⚠ Карманы больше, чем денег, на ${money(-ps.free)}: часть карманов не обеспечена. Уменьши карманы (переложи в «Свободно») или внеси поступление.</div>` : ''}
   ${!S.dist && ps.free > 0 ? `<div class="info">У тебя ${money(ps.free)} без назначения. <button class="btn small" id="distOpen" style="margin:6px 0 0">Распределить по правилу</button></div>` : ''}
   ${sug ? `<div class="card" style="padding:10px 12px"><b>Распределение ${money(ps.free)}</b>
     <div class="muted">По правилу: обязательные → накопительные → гибкие → буфер до 10% плана → цели (по приоритету и сроку). Суммы можно поменять.</div>
-    <table class="t">${sug.items.map((it, i) => `<tr><td>${esc(POCKET_KINDS[ps.st[it.to].kind].i)} ${esc(ps.st[it.to].label || it.to)}</td><td><input class="mini" data-dist="${i}" inputmode="decimal" value="${it.amount}"></td></tr>`).join('') || '<tr><td class="muted">Всё уже распределено по плану 🎉</td><td></td></tr>'}
+    <table class="t">${sug.items.map((it, i) => `<tr><td>${esc(POCKET_KINDS[ps.st[it.to].kind].i)} ${esc(ps.st[it.to].label || it.to)}</td><td><input class="mini" data-dist="${i}" inputmode="decimal" value="${it.amount}"></td></tr>`).join('') || '<tr><td class="muted">Всё уже распределено по плану </td><td></td></tr>'}
     <tr><td class="muted">Останется свободно</td><td id="distLeft">${money(sug.left)}</td></tr></table>
     ${sug.left > 0 ? '<div class="muted">Остаток останется свободным — его можно положить в любую цель кнопкой «Пополнить» в «Цели».</div>' : ''}
     ${sug.items.length ? '<button class="btn" id="distOk">Подтвердить распределение</button><button class="btn light" id="distCancel">Не сейчас</button>' : '<button class="btn light" id="distCancel">Понятно</button>'}</div>` : ''}
@@ -1439,7 +1382,7 @@ function renderPockets() {
     <p style="margin:4px 0"><b>Трата</b> уменьшает карман своей категории (бензин → «Автомобиль»). Какая категория в каком кармане — «Настройки → Категории».</p>
     <p style="margin:4px 0"><b>Пришли деньги</b> — приложение предложит разложить их по правилу: обязательные → накопительные → гибкие → буфер (до 10% месячного плана).</p>
     ${Object.values(POCKET_KINDS).map(k => `<p style="margin:4px 0">${k.i} <b>${k.l}</b>: ${k.d}.</p>`).join('')}
-    <p style="margin:4px 0">🛡 <b>Подушка</b> — это твои накопительные счета (депозит, металлы). Пополняется переводом на депозит.</p>
+    <p style="margin:4px 0"><b>Подушка</b> — это твои накопительные счета (депозит, металлы). Пополняется переводом на депозит.</p>
   </div></details>`;
   bindBudgetSeg();
   if ($('#distOpen')) $('#distOpen').onclick = () => { S.dist = true; renderPockets(); };
@@ -1501,7 +1444,7 @@ function renderGoals() {
   ${ps.free > 0 ? `<div class="info">Свободно ${money(ps.free)} — можно положить в цель кнопкой «Пополнить».</div>` : ''}
   <h2>Мои цели</h2>
   ${active.length ? active.map(goalCard).join('') : '<div class="card"><div class="row muted">Целей пока нет — добавь первую ниже.</div></div>'}
-  ${done.length ? `<h2>Достигнуто 🎉</h2>${done.map(goalCard).join('')}` : ''}
+  ${done.length ? `<h2>Достигнуто </h2>${done.map(goalCard).join('')}` : ''}
   <h2>${ed ? 'Правка цели' : 'Новая цель'}</h2>
   <div class="card" style="padding:10px 12px">
     ${ed ? '' : `<div class="seg" style="margin-bottom:6px">${GOAL_IDEAS.map(n => `<button class="chip" data-gidea="${esc(n)}">${esc(n)}</button>`).join('')}</div>`}
@@ -1516,7 +1459,7 @@ function renderGoals() {
     ${ed ? '<button class="btn light" id="gCancel">Отмена</button><button class="btn danger" id="gDel">Удалить цель</button>' : ''}
   </div>
   <details class="card" style="padding:4px 12px"><summary class="muted" style="font-weight:600">Как работают цели?</summary><div class="muted" style="padding-bottom:8px">
-    <p style="margin:4px 0"><b>Цель — это карман 🎯</b> с суммой и сроком. Деньги в ней настоящие: они остаются на твоих счетах, но уже «отложены» и не входят в «Свободно».</p>
+    <p style="margin:4px 0"><b>Цель — это карман </b> с суммой и сроком. Деньги в ней настоящие: они остаются на твоих счетах, но уже «отложены» и не входят в «Свободно».</p>
     <p style="margin:4px 0"><b>Взнос в месяц</b> = сколько осталось накопить ÷ сколько месяцев до срока. Без срока — копишь в своём темпе.</p>
     <p style="margin:4px 0"><b>Распределение</b> после поступления: обязательные → накопительные → гибкие → буфер → <b>цели по приоритету и ближайшему сроку</b>.</p>
     <p style="margin:4px 0"><b>Успеваю или нет</b> — по среднему темпу пополнения за 3 месяца. «Не хватает в месяц» — сравнение нужных взносов со средним остатком месяца (доходы + помощь − расходы).</p>
@@ -1535,7 +1478,7 @@ function renderGoals() {
     const list = goals().slice();
     if (ed) list[list.findIndex(g => g.id === ed.id)] = { ...ed, name, target, deadline, priority, linkSavings };
     else list.push({ id: uid().slice(0, 8), name, target, deadline, priority, linkSavings, archived: false, createdAt: new Date().toISOString() });
-    S.cfg.goals = list; S.goalEdit = null; await saveCfg(); toast(ed ? 'Цель сохранена' : 'Цель добавлена 🎯'); renderGoals();
+    S.cfg.goals = list; S.goalEdit = null; await saveCfg(); toast(ed ? 'Цель сохранена' : 'Цель добавлена '); renderGoals();
   };
   if ($('#gCancel')) $('#gCancel').onclick = () => { S.goalEdit = null; renderGoals(); };
   if ($('#gDel')) $('#gDel').onclick = async () => {
@@ -1544,59 +1487,17 @@ function renderGoals() {
     if (bal > 0) await addPocketMoves([{ from: gKey(ed), to: '', amount: bal }], 'цель удалена');
     S.cfg.goals = goals().map(g => g.id === ed.id ? { ...g, archived: true } : g); S.goalEdit = null; await saveCfg(); renderGoals();
   };
-  document.querySelectorAll('[data-gedit]').forEach(b => b.onclick = () => { S.goalEdit = b.dataset.gedit; renderGoals(); setTimeout(() => $('#gName').scrollIntoView({ block: 'center' }), 50); });
-  document.querySelectorAll('[data-gadd],[data-gtake]').forEach(b => b.onclick = async () => {
-    const add = !!b.dataset.gadd, g = goals().find(x => x.id === (b.dataset.gadd || b.dataset.gtake)), bal = (ps.st[gKey(g)] || {}).bal || 0;
-    const v = num(await askText(add ? `Сколько положить в «${g.name}»? Свободно ${money(ps.free)}` : `Сколько забрать из «${g.name}» в «Свободно»? В цели ${money(bal)}`, add ? r2(Math.max(0, Math.min(ps.free, goalInfo(g, ps).need || ps.free))) : r2(bal)) || '');
-    if (!(v > 0)) return;
-    if (add && v > ps.free && !await ask(`Свободно только ${money(ps.free)} — карманы станут больше денег. Всё равно?`)) return;
-    if (!add && v > bal) { toast('В цели только ' + money(bal)); return; }
-    await addPocketMoves([add ? { from: '', to: gKey(g), amount: v } : { from: gKey(g), to: '', amount: v }], add ? 'пополнение цели' : 'из цели');
-    const after = goalInfo(g, pocketState(mkey(today())));
-    toast(after.done ? `🎉 Цель «${g.name}» достигнута!` : `${add ? 'В цель' : 'Из цели'}: ${money(v)} · накоплено ${Math.round(after.pct * 100)}%`); renderGoals();
-  });
 }
-function goalCard(i) {
-  const g = i.g, pr = +g.priority || 3, t = today();
-  const status = i.done ? '<span class="pos">🎉 достигнута</span>'
-    : i.late ? `<span class="neg">⚠ срок прошёл, осталось ${money(i.rest)}</span>`
-    : !g.deadline ? (i.pace > 0 ? `в текущем темпе — к ${i.eta.split('-').reverse().join('.')}` : 'без срока · копи в своём темпе')
-    : i.fresh ? 'новая цель · начни с первого взноса'
-    : i.onTrack ? `<span class="pos">✓ успеваю</span>${i.pace > 0 && i.eta ? ' · в текущем темпе к ' + i.eta.split('-').reverse().join('.') : ''}`
-    : `<span class="neg">⚠ отстаю</span>${i.pace > 0 ? ' · в текущем темпе к ' + i.eta.split('-').reverse().join('.') : ' · пополнений пока не было'}`;
-  return `<div class="card" style="padding:10px 12px"><div style="display:flex;justify-content:space-between;gap:8px"><b>🎯 ${esc(g.name)}</b><span class="sub">${'★'.repeat(6 - pr)}${'☆'.repeat(pr - 1)}</span></div>
-    <div style="display:flex;justify-content:space-between;margin-top:4px"><span>${money(i.saved)} <span class="sub">из ${money(i.target)}</span></span><b>${Math.round(i.pct * 100)}%</b></div>
-    <div class="bar"><i style="width:${i.pct * 100}%;background:${i.done ? 'var(--greenInk)' : 'var(--lilac2)'}"></i></div>
-    <div class="sub" style="margin-top:4px">${g.deadline ? 'срок ' + g.deadline.split('-').reverse().join('.') + (g.deadline > t ? ` (${i.months} мес.)` : '') + ' · ' : ''}${!i.done && g.deadline ? 'нужно ' + money(i.need) + '/мес · ' : ''}${i.pace ? 'темп ' + money(i.pace) + '/мес · ' : ''}${g.linkSavings ? 'на депозите · ' : ''}${status}</div>
-    <div>${g.linkSavings ? '' : `<button class="btn small" data-gadd="${g.id}">+ Пополнить</button><button class="btn small light" data-gtake="${g.id}">Забрать</button>`}<button class="btn small light" data-gedit="${g.id}">✎</button></div></div>`;
+async function goalMove(id, add) {
+  const ps = pocketState(mkey(today())), g = goals().find(x => x.id === id), bal = (ps.st[gKey(g)] || {}).bal || 0;
+  const v = num(await askText(add ? `Сколько положить в «${g.name}»? Свободно ${money(ps.free)}` : `Сколько забрать из «${g.name}» в «Свободно»? В цели ${money(bal)}`, add ? r2(Math.max(0, Math.min(ps.free, goalInfo(g, ps).need || ps.free))) : r2(bal)) || '');
+  if (!(v > 0)) return;
+  if (add && v > ps.free && !await ask(`Свободно только ${money(ps.free)} — карманы станут больше денег. Всё равно?`)) return;
+  if (!add && v > bal) { toast('В цели только ' + money(bal)); return; }
+  await addPocketMoves([add ? { from: '', to: gKey(g), amount: v } : { from: gKey(g), to: '', amount: v }], add ? 'пополнение цели' : 'из цели');
+  const after = goalInfo(g, pocketState(mkey(today())));
+  toast(after.done ? `Цель «${g.name}» достигнута!` : `${add ? 'В цель' : 'Из цели'}: ${money(v)} · накоплено ${Math.round(after.pct * 100)}%`); renderGoals();
 }
-function renderPlanFact() {
-  const b = budget(S.month);
-  $('#view').innerHTML = budgetSeg() + `
-  <div class="cards"><div class="kpi lilac"><div class="l">План</div><div class="v">${money(b.plan)}</div></div>
-  <div class="kpi powder"><div class="l">Факт</div><div class="v">${money(b.fact)}</div></div>
-  <div class="kpi ${b.diff < 0 ? 'powder' : 'green'}"><div class="l">${b.diff < 0 ? 'Перерасход' : 'Экономия'}</div><div class="v ${b.diff < 0 ? 'neg' : ''}">${money(Math.abs(b.diff))}</div></div>
-  <div class="kpi blue"><div class="l">Исполнение</div><div class="v">${b.plan ? pct(b.fact / b.plan) : '–'}</div></div></div>
-  <details class="card" style="padding:4px 12px;margin-top:10px"><summary class="muted" style="font-weight:600">Откуда план и как его поменять?</summary>
-  <div class="muted" style="padding-bottom:8px">
-    <p style="margin:4px 0"><b>Обычный план</b> берётся из «Настройки → Категории → План в месяц» — средняя сумма, одна на все месяцы.</p>
-    <p style="margin:4px 0"><b>Только для этого месяца</b>: нажми на сумму в колонке «План» и впиши другую. Например, в декабре на подарки 40 000 вместо обычных 10 000 — остальные месяцы не изменятся.</p>
-    <p style="margin:4px 0">«Остаток» — сколько ещё можно потратить по плану; красным — перерасход.</p>
-  </div></details>
-  ${b.cats.map(c => `<details class="card" ${c.fact ? 'open' : ''}><summary>${esc(c.cat)} <span class="sub" style="float:right">${money(c.fact)} / ${money(c.plan)}</span></summary>
-    <table class="t budt"><tr><th>Подкатегория</th><th>План</th><th>Факт</th><th>Остаток</th></tr>
-    ${c.subs.map(s => `<tr><td>${esc(s.name)}</td><td><input class="mini" data-plan="${esc(c.cat)}|${esc(s.name)}" value="${s.plan || ''}" inputmode="numeric" placeholder="0"></td><td>${s.fact ? money(s.fact) : '–'}</td><td class="${s.diff < 0 ? 'neg' : ''}">${s.plan || s.fact ? money(s.diff) : '–'}</td></tr>`).join('')}
-    </table></details>`).join('')}`;
-  document.querySelectorAll('[data-plan]').forEach(inp => inp.addEventListener('change', async () => {
-    const [cat, sub] = inp.dataset.plan.split('|'); const v = num(inp.value);
-    S.cfg.plans = S.cfg.plans.filter(p => !(p.month === S.month && p.cat === cat && p.sub === sub));
-    const base = planFor(S.month, cat, sub);
-    if (v !== base) S.cfg.plans.push({ month: S.month, cat, sub, amount: v });
-    await saveCfg(); toast(`План «${sub}» на ${mlabel(S.month)}: ${money(v)}`); renderBudget();
-  }));
-  bindBudgetSeg();
-}
-
 // ---------- Ещё: счета, категории, люди, данные ----------
 function renderMore() {
   const b = balances();
@@ -1605,10 +1506,10 @@ function renderMore() {
   ${modeHtml()}
   <h2 id="secAcc">Счета</h2>
   <div class="card" style="padding:10px 12px"><label class="f" style="margin-top:0">Дата начала учёта</label>
-    ${S.cfg.accounts.some(startSaved) ? `<div style="display:flex;justify-content:space-between"><b>${dRu(S.cfg.startDate)}</b><span class="sub">🔒 закреплена</span></div>` : `<input class="in" type="date" id="startDate" value="${S.cfg.startDate}">`}
+    ${S.cfg.accounts.some(startSaved) ? `<div style="display:flex;justify-content:space-between"><b>${dRu(S.cfg.startDate)}</b><span class="sub">закреплена</span></div>` : `<input class="in" type="date" id="startDate" value="${S.cfg.startDate}">`}
     <div class="muted" style="margin-top:4px">Начальные остатки вводятся на эту дату. Операции раньше неё не считаются — чтобы деньги не учлись дважды.</div>
     <details style="margin-top:6px"><summary class="muted" style="font-weight:600">Начальный остаток и сверка — как это работает?</summary>
-    <div class="muted"><p style="margin:4px 0"><b>Начальный остаток</b> вводится один раз — сколько было на счёте в дату начала учёта. Нажми «Сохранить», проверь ещё раз и подтверди. После этого он закреплён навсегда и больше не показывается в счёте — посмотреть его можно в «📜 С чего начался учёт».</p>
+    <div class="muted"><p style="margin:4px 0"><b>Начальный остаток</b> вводится один раз — сколько было на счёте в дату начала учёта. Нажми «Сохранить», проверь ещё раз и подтверди. После этого он закреплён навсегда и больше не показывается в счёте — посмотреть его можно в «С чего начался учёт».</p>
     <p style="margin:4px 0"><b>Ошиблась при вводе?</b> Исправляется сверкой: впиши, сколько в банке, — если больше, «Нашла средства», если меньше, «Внести списание».</p>
     <p style="margin:4px 0"><b>Сверка</b> — раз в неделю открой банк, впиши, сколько там денег сейчас, и нажми «Сверить». Совпало — ✓, всё внесено. Не совпало — приложение покажет разницу: найди пропущенную операцию или внеси «Корректировку» на разницу одной кнопкой. Цифра из банка не хранится, поэтому новые операции не вызывают ложных ошибок.</p></div></details></div>
   ${startRecord()}
@@ -1667,19 +1568,19 @@ function renderMore() {
     <select class="in" data-person-i="${i}" data-k="role">${roleOptions(p.role)}</select>
     <button class="btn small light" data-delperson="${i}" style="margin:0" aria-label="Удалить">✕</button></div>`).join('')}
     <div class="grid2" style="margin:8px 0"><input class="in" id="newPerson" placeholder="Имя"><button class="btn small" id="addPerson">+ Человек</button></div></div>
-  <h2>⭐ Избранные операции</h2>
-  <div class="card">${(S.cfg.favs || []).length ? S.cfg.favs.map((f, i) => `<div class="row"><span style="min-width:0">${esc(qLabel(f))} <span class="sub">· ${esc(f.type)}${f.cat ? ' · ' + esc(f.cat) : ''}${f.amount ? ' · ' + fmt(f.amount, curOf(f.account)) : ''}</span></span><button class="btn small light" data-delfav="${i}" style="margin:0">✕</button></div>`).join('') : '<div class="row muted">Пока пусто. При вводе операции отметь «⭐ Добавить в избранное».</div>'}</div>
-  <h2>🔒 Защита входа</h2>
+  <h2>Избранные операции</h2>
+  <div class="card">${(S.cfg.favs || []).length ? S.cfg.favs.map((f, i) => `<div class="row"><span style="min-width:0">${esc(qLabel(f))} <span class="sub">· ${esc(f.type)}${f.cat ? ' · ' + esc(f.cat) : ''}${f.amount ? ' · ' + fmt(f.amount, curOf(f.account)) : ''}</span></span><button class="btn small light" data-delfav="${i}" style="margin:0">✕</button></div>`).join('') : '<div class="row muted">Пока пусто. При вводе операции отметь «Добавить в избранное».</div>'}</div>
+  <h2>Защита входа</h2>
   <div class="card" style="padding:12px"><div class="muted">PIN-код спрашивается при открытии приложения и после минуты в фоне. Хранится только на этом устройстве — на телефоне и ноутбуке ставится отдельно. Это замок экрана, а не шифрование данных.</div>
-    ${Lock.has() ? '<div class="ok" style="margin-top:8px">🔒 PIN-код включён на этом устройстве</div><button class="btn small" id="pinChange">Сменить PIN</button><button class="btn small light" id="pinOff">Убрать PIN</button>' : '<button class="btn small" id="pinSet">Поставить PIN-код</button>'}</div>
+    ${Lock.has() ? '<div class="ok" style="margin-top:8px">PIN-код включён на этом устройстве</div><button class="btn small" id="pinChange">Сменить PIN</button><button class="btn small light" id="pinOff">Убрать PIN</button>' : '<button class="btn small" id="pinSet">Поставить PIN-код</button>'}</div>
   <h2>Данные</h2>
   <div class="card" style="padding:12px">
     <div class="muted">Операций: ${live().length}. Хранятся на этом устройстве${Sync.enabled() ? ' и в твоём Google Диске (скрытая папка приложения — её видит только «Жизнь»)' : ''}.</div>
     <div style="margin-top:6px;font-size:13px">${syncInfo()}${vaultHtml()}</div>
-    <button class="btn small" id="syncNow">${Sync.enabled() ? '☁ Синхронизировать сейчас' : '☁ Подключить Google Диск'}</button>
+    <button class="btn small" id="syncNow">${Sync.enabled() ? 'Синхронизировать сейчас' : 'Подключить Google Диск'}</button>
     ${Sync.enabled() ? '<button class="btn small light" id="syncOff">Отключить на этом устройстве</button>' : ''}
-    <button class="btn small" id="openImport">📥 Импорт выписки банка (PDF)</button>
-    <button class="btn small" id="openReport">📄 Отчёт за месяц (PDF / Excel)</button>
+    <button class="btn small" id="openImport">Импорт выписки банка (PDF)</button>
+    <button class="btn small" id="openReport">Отчёт за месяц (PDF / Excel)</button>
     <button class="btn small" id="exportCsv">Выгрузить операции (Excel / CSV)</button>
     <button class="btn small light" id="backup">Резервная копия (файл)</button>
     <label class="btn small light" style="cursor:pointer">Восстановить из копии<input type="file" id="restore" accept=".json" hidden></label>
@@ -1713,13 +1614,13 @@ function renderMore() {
     if (!raw) { toast('Впиши сумму (если денег не было — 0)'); return; }
     const v = num(raw); if (!(v >= 0)) { toast('⚠ Сумма не может быть отрицательной'); return; }
     const line = `<div class="muted" style="margin:6px 0">Счёт «${esc(a.name)}» · на ${dRu(S.cfg.startDate)}</div><div style="font-size:26px;font-weight:700;margin:6px 0">${fmt(v, accCur(a))}</div>`;
-    const ok = await askModal(`<div style="font-size:30px">🔍</div><b style="font-size:17px">Проверь ещё раз: всё верно?</b>${line}<div class="muted">После сохранения изменить нельзя. Ошибки потом исправляются только сверкой с банком.</div>`,
+    const ok = await askModal(`<div style="font-size:30px"></div><b style="font-size:17px">Проверь ещё раз: всё верно?</b>${line}<div class="muted">После сохранения изменить нельзя. Ошибки потом исправляются только сверкой с банком.</div>`,
       [{ t: 'Да, всё верно', v: true }, { t: 'Нет, исправить', v: false, light: true }]);
     if (!ok) { const el = $('#st' + i); if (el) el.focus(); return; }
-    const save = await askModal(`<div style="font-size:30px">💾</div><b style="font-size:17px">Сохранить начальный остаток?</b>${line}`,
+    const save = await askModal(`<div style="font-size:30px"></div><b style="font-size:17px">Сохранить начальный остаток?</b>${line}`,
       [{ t: 'Сохранить', v: true }, { t: 'Отмена', v: false, light: true }]);
     if (!save) return;
-    a.start = v; a.startLocked = true; a.startSavedAt = today(); await saveCfg(); toast(`🔒 ${a.name}: начальный остаток сохранён`); renderMore();
+    a.start = v; a.startLocked = true; a.startSavedAt = today(); await saveCfg(); toast(`${a.name}: начальный остаток сохранён`); renderMore();
   });
   document.querySelectorAll('[data-recon]').forEach(b => b.onclick = async () => {
     const i = +b.dataset.recon, a = S.cfg.accounts[i], raw = $('#rc' + i).value.trim();
@@ -1930,7 +1831,7 @@ const Sync = {
   soon() { if (!this.enabled()) return; clearTimeout(this.timer); this.timer = setTimeout(() => this.run(false).catch(() => {}), 1500); },
   mark(st) {
     const el = $('#syncDot'); if (!el) return;
-    const m = { ok: ['☁ ✓', 'Синхронизировано'], busy: ['☁ …', 'Синхронизация…'], err: ['☁ !', 'Ошибка синхронизации — нажми, чтобы повторить'], wait: ['☁ ↻', 'Нажми, чтобы синхронизировать'] }[st];
+    const m = { ok: ['✓', 'Синхронизировано'], busy: ['…', 'Синхронизация…'], err: ['!', 'Ошибка синхронизации — нажми, чтобы повторить'], wait: ['↻', 'Нажми, чтобы синхронизировать'] }[st];
     el.textContent = m ? m[0] : ''; el.title = m ? m[1] : ''; el.dataset.st = st; el.style.display = m ? '' : 'none';
   },
 };
@@ -1949,7 +1850,7 @@ function syncInfo() {
   const st = Sync.state();
   if (!st.on) return 'Синхронизация выключена. Подключи Google Диск, чтобы телефон и ноутбук видели одни данные.';
   const last = st.last ? new Date(st.last).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'ещё не было';
-  return `☁ Google Диск подключён · последняя синхронизация: ${last}` + (st.err ? `<div class="err">⚠ ${esc(st.err)}</div>` : '');
+  return `Google Диск подключён · последняя синхронизация: ${last}` + (st.err ? `<div class="err">⚠ ${esc(st.err)}</div>` : '');
 }
 
 // ---------- PIN-код на вход (только это устройство) ----------
@@ -1967,7 +1868,7 @@ const Lock = {
     return new Promise(res => {
       const el = document.createElement('div'); el.className = 'lock'; let v = '';
       const draw = msg => {
-        el.innerHTML = `<div class="lock-box"><div style="font-size:34px">🔒</div><b style="font-size:17px">${esc(title)}</b>
+        el.innerHTML = `<div class="lock-box"><div style="font-size:34px"></div><b style="font-size:17px">${esc(title)}</b>
           <div class="pin-dots">${Array.from({ length: len || Math.max(4, v.length) }, (_, i) => `<i class="${i < v.length ? 'on' : ''}"></i>`).join('')}</div>
           <div class="err" style="min-height:18px;margin:0">${msg || ''}</div>
           <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'ok', 0, '⌫'].map(k => k === 'ok' ? (len ? '<span></span>' : `<button data-pk="ok" class="kok">✓</button>`) : `<button data-pk="${k}">${k}</button>`).join('')}</div>
@@ -2017,7 +1918,7 @@ const Lock = {
     const p1 = await this.pad('Новый PIN: 4–6 цифр, потом ✓', 0, true, false); if (p1 === null) return;
     const p2 = await this.pad('Повтори PIN', p1.length, true, false); if (p2 === null) return;
     if (p1 !== p2) { toast('⚠ PIN-коды не совпали — попробуй ещё раз'); return; }
-    await this.set(p1); toast('🔒 PIN-код включён на этом устройстве');
+    await this.set(p1); toast('PIN-код включён на этом устройстве');
   },
 };
 
@@ -2039,8 +1940,7 @@ async function init() {
   const t = today(); S.month = t < S.cfg.startDate ? mkey(S.cfg.startDate) : mkey(t);
   document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
     if (b.dataset.tab !== 'add') { if (b.dataset.tab === 'budget' && !['plan', 'pay', 'pockets'].includes(S.btab)) S.btab = 'plan'; return setTab(b.dataset.tab); }
-    if (!financeOnly() && (S.tab === 'plan' || LIFE_TABS.includes(S.tab))) return plusMenu();
-    S.backTab = S.tab === 'add' ? null : S.tab; S.edit = null; S.draft = null; setTab('add');
+    quickAdd();
   });
   $('#mPrev').onclick = () => { S.month = mshift(S.month, -1); render(); };
   $('#mNext').onclick = () => { S.month = mshift(S.month, 1); render(); };

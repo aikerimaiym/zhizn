@@ -141,7 +141,7 @@ function renderImport() {
     body = `<div class="card" style="padding:10px 12px"><b>Выписка банка (PDF)</b>
       <div class="muted" style="margin:4px 0 8px">Сейчас понимает: <b>Kaspi Gold</b>, <b>Банк ЦентрКредит</b>, <b>Halyk</b>. Файл читается прямо на этом устройстве и никуда не отправляется (нужен интернет только чтобы загрузить модуль чтения PDF).</div>
       <label class="f">Как банк пишет твоё имя в переводах (чтобы узнать переводы между своими счетами)</label><input class="in" id="impMe" value="${esc(S.cfg.importMe || '')}" placeholder="например: Айгерим М.">
-      <label class="btn" style="cursor:pointer;text-align:center">📄 Выбрать PDF-выписку<input type="file" id="impFile" accept="application/pdf,.pdf" hidden></label>
+      <label class="btn" style="cursor:pointer;text-align:center">Выбрать PDF-выписку<input type="file" id="impFile" accept="application/pdf,.pdf" hidden></label>
       <div class="err" id="impErr"></div></div>`;
   } else {
     const rows = I.rows, sel = rows.filter(x => x.on), bad = sel.filter(x => impErr(x));
@@ -150,7 +150,7 @@ function renderImport() {
     const incOpt = s => S.cfg.inc.map(c => `<option ${c.cat === s ? 'selected' : ''}>${esc(c.cat)}</option>`).join('');
     const isubOpt = (c, s) => ((S.cfg.inc.find(x => x.cat === c) || {}).subs || []).map(x => `<option ${x === s ? 'selected' : ''}>${esc(x)}</option>`).join('');
     const pplOpt = s => [...new Set([...S.cfg.people.map(p => p.name), s].filter(Boolean))].map(n => `<option ${n === s ? 'selected' : ''}>${esc(n)}</option>`).join('');
-    body = `<div class="card" style="padding:10px 12px"><div class="mrow"><b>🏦 ${esc(BANKS[I.bank].name)}</b><span class="sub">${rows.length} операций</span></div>
+    body = `<div class="card" style="padding:10px 12px"><div class="mrow"><b>${esc(BANKS[I.bank].name)}</b><span class="sub">${rows.length} операций</span></div>
       <label class="f">В какой счёт приложения</label>${accSel('id="impAcc"', I.acc)}
       ${I.closing ? `<div class="sub" style="margin-top:6px">Остаток по выписке${I.closing.date ? ' на ' + dRu2(I.closing.date) : ''}: <b>${money(I.closing.amount)}</b> · в приложении сейчас: <b>${I.acc ? fmt(balances()[I.acc], accCur(accByName(I.acc))) : '—'}</b></div>` : ''}
       <div class="seg" style="margin-top:8px"><button class="chip" id="impAll">Отметить все новые</button><button class="chip" id="impNone">Снять все</button></div></div>
@@ -167,7 +167,7 @@ function renderImport() {
     <button class="btn" id="impGo" ${!sel.length || bad.length || !I.acc ? 'disabled' : ''}>Внести ${sel.length} операций${bad.length ? ` (сначала поправь ${bad.length})` : ''}</button>
     <button class="btn light" id="impBack">Выбрать другой файл</button>`;
   }
-  $('#view').innerHTML = `<button class="ghost" id="impHome" style="font-size:15px;padding:4px 0">‹ Ещё</button><h2 style="margin-top:2px">📥 Импорт выписки</h2>${body}`;
+  $('#view').innerHTML = `<button class="ghost" id="impHome" style="font-size:15px;padding:4px 0">‹ Ещё</button><h2 style="margin-top:2px">Импорт выписки</h2>${body}`;
   bindImport();
 }
 function impErr(x) {
@@ -232,7 +232,7 @@ function bindImport() {
     for (const o of ops) { const e = validate(o); if (e) { $('#impErr2').textContent = `⚠ ${dRu2(o.date)} ${o.comment}: ${e}`; btn.disabled = false; return; } }
     for (const o of ops) { if (live().some(x => x.importKey === o.importKey)) continue; S.ops.push(o); await DB.put(o); }
     Sync.soon();
-    toast(`📥 Внесено ${ops.length} операций${newPeople.length ? ` · новые люди: ${newPeople.join(', ')}` : ''}`);
+    toast(`Внесено ${ops.length} операций${newPeople.length ? ` · новые люди: ${newPeople.join(', ')}` : ''}`);
     const closing = I.closing, acc = I.acc; S.imp = null;
     if (closing && Math.abs(r2(balances()[acc]) - r2(closing.amount)) > 0.009) toast(`Внесено. Остаток по выписке ${money(closing.amount)}, в приложении ${money(balances()[acc])} — проверь сверкой («Настройки → Счета»)`);
     S.hf = { per: 'all', from: '', to: '', type: '', cat: '', acc, person: '' }; setTab('history');

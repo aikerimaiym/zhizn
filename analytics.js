@@ -21,6 +21,7 @@ function kfmt(v) {
 function deltaHtml(cur, prev, goodUp) {
   if (!prev && !cur) return '<span class="sub">–</span>';
   const d = r2(cur - prev), p = prev ? d / Math.abs(prev) : null;
+  if (!prev) return '<span class="sub">не с чем сравнить</span>';
   if (!d) return '<span class="sub">без изменений</span>';
   const good = goodUp ? d > 0 : d < 0;
   return `<span class="${good ? 'pos' : 'neg'}">${d > 0 ? '▲ +' : '▼ −'}${money(Math.abs(d))}${p !== null ? ' (' + (d > 0 ? '+' : '−') + Math.abs(Math.round(p * 100)) + '%)' : ''}</span>`;
@@ -202,7 +203,7 @@ function overviewCharts(M) {
   <h2 data-sum="6 мес">Доходы и расходы</h2><div class="card vcard">${barChart(bm.map(x => mShort(x.M, bm.length > 1 && bm[0].M.slice(0, 4) !== bm[bm.length - 1].M.slice(0, 4))),
     [{ name: 'Пришло', color: 'var(--c1)', vals: bm.map(x => x.inc + x.help) }, { name: 'Потрачено', color: 'var(--c2)', vals: bm.map(x => x.exp) }], null, { tipTitle: bm.map(x => mlabel(x.M)), aria: 'Доходы и расходы по месяцам' })}</div>
   ${pk.length ? `<h2 data-sum="${money(ps.inPockets)}">Деньги по карманам</h2><div class="card vcard">${donut(pk.map((p, i) => ({ label: p.label || p.name, value: p.bal, color: i < 7 ? `var(--c${i + 1})` : 'var(--cOther)' })), 'в карманах', ps.free > 0 ? `<div class="vli"><span><i style="background:var(--line)"></i>Свободно (не в кольце)</span><b>${money(ps.free)}</b><span></span></div>` : '')}</div>` : ''}
-  <button class="btn light" id="goAnalytics" data-nofold>📊 Подробная аналитика ›</button>`;
+  <button class="btn light" id="goAnalytics" data-nofold>Подробная аналитика ›</button>`;
 }
 function bindOverviewCharts() { const b = $('#goAnalytics'); if (b) b.onclick = () => setTab('analytics'); }
 
@@ -212,16 +213,6 @@ function renderAnalytics() {
   const a = anState(), r = anRange(), cr = anCmpRange(r), s = sumsIn(r.from, r.to), ps = sumsIn(cr.from, cr.to);
   const cc = catColors(), cur = mkey(today());
   const years = [...new Set([S.cfg.startDate.slice(0, 4), today().slice(0, 4), ...live().map(o => o.date.slice(0, 4))])].filter(Boolean).sort();
-  const filt = `<div class="card" style="padding:10px 12px">
-    <div class="seg">${PRESETS.map(([k, l]) => `<button class="chip ${a.p === k ? 'on' : ''}" data-anp="${k}">${l}</button>`).join('')}</div>
-    ${a.p === 'm' ? `<div class="muted" style="margin-top:6px">Месяц выбирается стрелками вверху: <b>${mlabel(S.month)}</b></div>` : ''}
-    ${a.p === 'y' ? `<label class="f">Год</label><select class="in" id="anY">${years.map(y => `<option ${y === (a.y || today().slice(0, 4)) ? 'selected' : ''}>${y}</option>`).join('')}</select>` : ''}
-    ${a.p === 'custom' ? `<div class="grid2"><div><label class="f">С</label><input class="in" type="date" id="anFrom" value="${r.from}"></div><div><label class="f">По</label><input class="in" type="date" id="anTo" value="${r.to}"></div></div>` : ''}
-    <div class="grid2"><div><label class="f">Категория расходов</label><select class="in" id="anCat"><option value="">Все</option>${S.cfg.exp.map(c => `<option ${c.cat === a.cat ? 'selected' : ''}>${esc(c.cat)}</option>`).join('')}</select></div>
-    <div><label class="f">Счёт</label><select class="in" id="anAcc"><option value="">Все</option>${S.cfg.accounts.map(x => `<option ${x.name === a.acc ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div></div>
-    <label class="f">Сравнивать с</label><div class="seg">${[['prev', 'прошлым периодом'], ['year', 'тем же периодом год назад']].map(([k, l]) => `<button class="chip ${a.cmp === k ? 'on' : ''}" data-ancmp="${k}">${l}</button>`).join('')}</div>
-    <div class="muted" style="margin-top:6px">Период: ${dRu2(r.from)} — ${dRu2(r.to)} · сравнение: ${dRu2(cr.from)} — ${dRu2(cr.to)}</div></div>`;
-
   // 1) Итоги периода
   const kpi = (l, v, pv, goodUp, cls) => `<div class="kpi ${cls}"><div class="l">${l}</div><div class="v ${v < 0 ? 'neg' : ''}">${money(v)}</div><div class="s">${deltaHtml(v, pv, goodUp)}</div></div>`;
   const sumBlock = `<h2>Итоги периода</h2><div class="cards">
@@ -298,8 +289,8 @@ function renderAnalytics() {
   // 7) Карманы и цели (на конец периода)
   const endM = mkey(r.to) > cur ? cur : mkey(r.to), pst = pocketState(endM), pk = pst.list.filter(p => !p.linkSavings && p.kind !== 'goal' && p.bal > 0);
   const gl = goals().filter(g => !g.archived).map(g => goalInfo(g, pocketState(cur)));
-  const pockGoals = `<h2>Карманы и цели</h2><div class="card vcard"><div class="muted" style="padding-bottom:4px">Деньги по карманам · ${mlabel(endM)}</div>${donut(pk.map((p, i) => ({ label: p.label || p.name, value: p.bal, color: i < 7 ? `var(--c${i + 1})` : 'var(--cOther)' })), 'в карманах', `<div class="vli"><span><i style="background:var(--line)"></i>Свободно</span><b>${money(pst.free)}</b><span></span></div><div class="vli"><span><i style="background:var(--line)"></i>🛡 Подушка</span><b>${money(pst.savings)}</b><span></span></div>`)}</div>
-    <div class="card vcard"><div class="muted" style="padding-bottom:4px">Выполнение целей · сейчас</div>${gl.length ? gl.map(i => `<div class="hb"${tipAttr([i.g.name, `Накоплено: ${money(i.saved)} из ${money(i.target)}`, i.g.deadline ? 'Срок: ' + dRu2(i.g.deadline) : 'Без срока', i.need ? `Нужно в месяц: ${money(i.need)}` : ''].filter(Boolean))}><div class="hbt"><span>🎯 ${esc(i.g.name)}</span><b>${pct(i.pct)}</b></div><div class="hbbar"><i style="width:${Math.max(1, i.pct * 100)}%;background:${i.late ? 'var(--red)' : 'var(--c1)'}"></i></div><div class="sub">${money(i.saved)} из ${money(i.target)}${i.late ? ' · срок прошёл' : i.onTrack ? '' : ' · отстаёт'}</div></div>`).join('') : '<div class="muted">Целей пока нет — «Цели»</div>'}</div>`;
+  const pockGoals = `<h2>Карманы и цели</h2><div class="card vcard"><div class="muted" style="padding-bottom:4px">Деньги по карманам · ${mlabel(endM)}</div>${donut(pk.map((p, i) => ({ label: p.label || p.name, value: p.bal, color: i < 7 ? `var(--c${i + 1})` : 'var(--cOther)' })), 'в карманах', `<div class="vli"><span><i style="background:var(--line)"></i>Свободно</span><b>${money(pst.free)}</b><span></span></div><div class="vli"><span><i style="background:var(--line)"></i>Подушка</span><b>${money(pst.savings)}</b><span></span></div>`)}</div>
+    <div class="card vcard"><div class="muted" style="padding-bottom:4px">Выполнение целей · сейчас</div>${gl.length ? gl.map(i => `<div class="hb"${tipAttr([i.g.name, `Накоплено: ${money(i.saved)} из ${money(i.target)}`, i.g.deadline ? 'Срок: ' + dRu2(i.g.deadline) : 'Без срока', i.need ? `Нужно в месяц: ${money(i.need)}` : ''].filter(Boolean))}><div class="hbt"><span>${esc(i.g.name)}</span><b>${pct(i.pct)}</b></div><div class="hbbar"><i style="width:${Math.max(1, i.pct * 100)}%;background:${i.late ? 'var(--red)' : 'var(--c1)'}"></i></div><div class="sub">${money(i.saved)} из ${money(i.target)}${i.late ? ' · срок прошёл' : i.onTrack ? '' : ' · отстаёт'}</div></div>`).join('') : '<div class="muted">Целей пока нет — «Цели»</div>'}</div>`;
 
   // 8) Накопления и чистый капитал по месяцам (на конец месяца)
   const cm = monthsBetween(r.from < S.cfg.startDate ? S.cfg.startDate : r.from, r.to).filter(M => M <= cur).slice(-24);
@@ -321,20 +312,14 @@ function renderAnalytics() {
     <table class="t" style="margin-top:6px">${S.cfg.accounts.map(x => `<tr><td>${esc(x.name)}${x.closed ? ' <span class="sub">· закрыт</span>' : ''}</td><td>${fmt(bb[x.name], accCur(x))}</td></tr>`).join('')}<tr><th>Всего</th><th>${money(totals(bb).total)}</th></tr></table>
     <div class="muted">На ${bM === cur ? 'сегодня' : dRu2(mEnd(bM))}. Можно выбрать конец любого месяца или года (декабрь).</div></div>`;
 
-  $('#view').innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><button class="ghost" id="anBack" style="font-size:15px;padding:4px 0">‹ Обзор</button><button class="btn small light" id="anReport" style="margin:0">📄 Отчёт за месяц</button></div>
-    <h2 style="margin-top:4px">📊 Подробная аналитика</h2>${filt}${a.cat ? `<div class="info">Фильтр «${esc(a.cat)}» применяется к расходам; доходы показаны полностью.</div>` : ''}
-    ${sumBlock}${dyn}${where}${planFact}${avgBlock}${income}${pockGoals}${capBlock}${yearBlock}${balBlock}
+  $('#view').innerHTML = `${anBar(a, r, cr)}
+    ${sumBlock}${dyn}${where}${accountsBlock(r)}${planFact}${avgBlock}${income}${pockGoals}${capBlock}${yearBlock}${balBlock}${periodHtml()}
+    <button class="btn light" id="anReport">Отчёт за месяц (PDF / Excel)</button>
     <p class="muted">Суммы в ${esc(CUR[baseCur()].sym)}; счета в другой валюте пересчитаны по курсу операции или текущему курсу. Ошибочные операции в итоги не входят.</p>`;
 
   insightsAppend();
-  $('#anBack').onclick = () => setTab('overview');
   $('#anReport').onclick = () => setTab('report');
-  document.querySelectorAll('[data-anp]').forEach(b => b.onclick = () => { a.p = b.dataset.anp; if (a.p === 'm') S.month = S.month || cur; renderAnalytics(); });
-  document.querySelectorAll('[data-ancmp]').forEach(b => b.onclick = () => { a.cmp = b.dataset.ancmp; renderAnalytics(); });
-  if ($('#anY')) $('#anY').onchange = e => { a.y = e.target.value; renderAnalytics(); };
-  if ($('#anFrom')) { $('#anFrom').onchange = e => { a.from = e.target.value; renderAnalytics(); }; $('#anTo').onchange = e => { a.to = e.target.value; renderAnalytics(); }; }
-  $('#anCat').onchange = e => { a.cat = e.target.value; renderAnalytics(); };
-  $('#anAcc').onchange = e => { a.acc = e.target.value; renderAnalytics(); };
+  bindAnBar(a);
   $('#anBalM').onchange = e => { if (/^\d{4}-\d{2}$/.test(e.target.value)) { a.balM = e.target.value; renderAnalytics(); } };
   document.querySelectorAll('[data-anopen]').forEach(d => d.addEventListener('toggle', () => { a.open[d.dataset.anopen] = d.open; }));
   document.querySelectorAll('[data-anplan]').forEach(b => b.onclick = async e => {

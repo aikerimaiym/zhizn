@@ -7,7 +7,7 @@ const monthLabel = n => n.toFixed(1).replace('.', ',') + ' мес.';
 // ---------- Подушка в месяцах жизни ----------
 function reserveHtml() {
   const sav = totals(balances()).sav, m = monthly(), goal = +S.cfg.reserveMonths || 6, have = m.exp ? sav / m.exp : 0;
-  return `<h2 data-sum="${m.exp ? monthLabel(have) : '—'}">🛡 Подушка в месяцах жизни</h2><div class="card" style="padding:10px 12px">
+  return `<h2 data-sum="${m.exp ? monthLabel(have) : '—'}">Подушка в месяцах жизни</h2><div class="card" style="padding:10px 12px">
     ${m.exp ? `${irow('Накопления', money(sav))}${irow('Расход в месяц, в среднем', money(Math.round(m.exp)), 'по последним ' + m.days + ' дн.')}${irow('Хватит на', monthLabel(have))}
     <div class="bar"><i style="width:${Math.min(100, have / goal * 100)}%"></i></div>
     <div class="sub">${have >= goal ? 'Цель достигнута' : 'До цели ещё ' + money(Math.round(goal * m.exp - sav))}</div>` : '<div class="muted">Появится, когда будут траты.</div>'}
@@ -32,7 +32,7 @@ const KZ_PROGRAMS = [
 ];
 const programsHtml = () => baseCur() !== 'KZT' ? '' : `<details style="margin-top:8px"><summary class="muted" style="font-weight:600">Программы Казахстана (на 17.12.2026)</summary>${KZ_PROGRAMS.map((p, i) => `<div class="row"><div style="flex:1;min-width:0"><div class="t">${esc(p[0])} · ${p[1]}% · взнос от ${p[2]}% · до ${p[3]} лет</div><div class="sub">${esc(p[4])} · <a href="${p[5]}" target="_blank" rel="noopener">сайт</a></div></div><button class="btn small light" data-mgp="${i}" style="margin:0;padding:4px 8px">Подставить</button></div>`).join('')}<div class="muted">Приём заявок и лимиты проверяй на сайте банка: они меняются.</div></details>`;
 function mortgageHtml() {
-  return `<h2>🏠 Ипотечный калькулятор</h2><div class="card" style="padding:10px 12px">
+  return `<h2>Ипотечный калькулятор</h2><div class="card" style="padding:10px 12px">
     <label class="f">Цена жилья</label><input class="in" id="mgPrice" inputmode="decimal" placeholder="0">
     <div class="grid2"><div><label class="f">Первый взнос, %</label><input class="in" id="mgDown" inputmode="decimal" value="20"></div><div><label class="f">Ставка, % годовых</label><input class="in" id="mgRate" inputmode="decimal" placeholder="из банка"></div></div>
     <label class="f">Срок, лет</label><input class="in" id="mgYears" inputmode="numeric" value="15">
@@ -56,11 +56,11 @@ const buyRules = () => S.cfg.buyRules || BUY_RULES;
 const wishes = () => (S.cfg.wishes || []).filter(w => !w.done);
 function buyHtml() {
   const m = monthly(), perDay = m.exp / 30.4, t = today();
-  return `<h2 data-sum="${wishes().length ? 'в списке ' + wishes().length : ''}">🛍 Купить или подождать</h2><div class="card" style="padding:10px 12px">
+  return `<h2 data-sum="${wishes().length ? 'в списке ' + wishes().length : ''}">Купить или подождать</h2><div class="card" style="padding:10px 12px">
     <div class="grid2"><div><label class="f">Что</label><input class="in" id="buyName"></div><div><label class="f">Цена</label><input class="in" id="buyPrice" inputmode="decimal"></div></div>
     ${buyRules().map(q => `<label class="f" style="color:var(--ink)"><input type="checkbox" data-buyq> ${esc(q)}</label>`).join('')}
     <div class="info" id="buyOut">Впиши цену и отметь то, на что ответ «да».</div>
-    <button class="btn small" id="buyWait">⏳ Подождать 30 дней</button><button class="btn small light" id="buyRulesEdit">Мои вопросы</button>
+    <button class="btn small" id="buyWait">Подождать 30 дней</button><button class="btn small light" id="buyRulesEdit">Мои вопросы</button>
     ${wishes().map(w => { const left = 30 - dDiff(t, w.added); return `<div class="row"><div style="flex:1;min-width:0"><div class="t">${esc(w.name)} · ${money(w.price)}</div><div class="sub">${left > 0 ? 'ещё ' + left + ' дн. подумать' : '30 дней прошли — всё ещё хочется?'}${perDay ? ' · как ' + Math.round(w.price / perDay) + ' дн. обычных трат' : ''}</div></div><button class="btn small light" data-wdone="${w.id}" style="margin:0;padding:4px 8px">Убрать</button></div>`; }).join('')}</div>`;
 }
 function bindBuy() {
@@ -97,7 +97,7 @@ function yearHtml() {
   const t = today(), y = t.slice(0, 4), a = yearData(y), prev = yearData(String(+y - 1), (+y - 1) + t.slice(4)), infl = S.cfg.inflation;
   if (!a.n && !a.inc) return '';
   const real = prev.exp && infl !== undefined && infl !== '' ? (a.exp / (prev.exp * (1 + infl / 100)) - 1) : null;
-  return `<h2 data-sum="отложено ${signed(a.inc + a.help - a.exp)}">✨ Итоги ${y} года</h2><div class="card" style="padding:10px 12px">
+  return `<h2 data-sum="отложено ${signed(a.inc + a.help - a.exp)}">Итоги ${y} года</h2><div class="card" style="padding:10px 12px">
     ${irow('Свой доход', money(Math.round(a.inc)))}${irow('Помощь', money(Math.round(a.help)))}${irow('Расход', money(Math.round(a.exp)), 'покупок: ' + a.n)}${irow('Отложено', signed(a.inc + a.help - a.exp))}
     ${a.top ? irow('Больше всего ушло на', money(Math.round(a.top[1])), a.top[0]) : ''}${a.big ? irow('Самая крупная покупка', money(opBase(a.big)), (a.big.comment || a.big.sub) + ' · ' + dShort(a.big.date)) : ''}
     ${irow('Кешбэк', money(Math.round(a.cash)))}
@@ -110,7 +110,7 @@ function yearHtml() {
 const finXp = () => ({ on: false, week: 20, month: 50, ...(S.cfg.finXp || {}) });
 function xpHtml() {
   const x = finXp();
-  return `<h2 data-sum="${x.on ? 'включено' : 'выключено'}">🎮 Связь с игрой</h2><div class="card" style="padding:10px 12px">
+  return `<h2 data-sum="${x.on ? 'включено' : 'выключено'}">Связь с игрой</h2><div class="card" style="padding:10px 12px">
     <label class="f" style="color:var(--ink)"><input type="checkbox" id="xpOn" ${x.on ? 'checked' : ''}> Начислять опыт за финансовые привычки</label>
     <div class="grid2"><div><label class="f">7 дней учёта подряд, XP</label><input class="in" id="xpWeek" inputmode="numeric" value="${x.week}"></div><div><label class="f">Месяц закрыт, XP</label><input class="in" id="xpMonth" inputmode="numeric" value="${x.month}"></div></div>
     <div class="muted">Начисляется один раз за каждую неделю и месяц, начиная с сегодняшних.</div></div>`;
@@ -118,7 +118,7 @@ function xpHtml() {
 async function finAward() {
   const x = finXp(); if (!x.on) return;
   const L = gameData(); if (!L || !Array.isArray(L.bonus)) return;
-  const give = async (id, xp, reason) => { if (xp > 0 && !L.bonus.some(b => b.id === id)) { await putRec('bonus', { id, date: today(), xp, reason }); toast(`🎮 +${xp} XP · ${reason}`); } };
+  const give = async (id, xp, reason) => { if (xp > 0 && !L.bonus.some(b => b.id === id)) { await putRec('bonus', { id, date: today(), xp, reason }); toast(`+${xp} XP · ${reason}`); } };
   const days = new Set(live().filter(okOp).map(o => o.date)), t = today();
   if (x.since && [0, 1, 2, 3, 4, 5, 6].every(i => days.has(dAdd(t, -i)) && dAdd(t, -i) >= x.since)) {
     const monday = dAdd(t, -((dParse(t).getDay() + 6) % 7)); await give('fin:week:' + monday, x.week, '7 дней учёта подряд');
@@ -160,7 +160,7 @@ function shrinkPhoto(file) {
     img.onerror = () => rej(new Error('не картинка')); img.src = url;
   });
 }
-const photoRowHtml = d => d.split ? '' : `<div style="margin-top:8px"><label class="chip" style="display:inline-block">📷 ${d.photo ? 'Заменить фото чека' : 'Фото чека'}<input type="file" accept="image/*" id="photoFile" hidden></label>
+const photoRowHtml = d => d.split ? '' : `<div style="margin-top:8px"><label class="chip" style="display:inline-block">${d.photo ? 'Заменить фото чека' : 'Фото чека'}<input type="file" accept="image/*" id="photoFile" hidden></label>
   <div id="photoBox">${d.photo ? `<img src="${d.photo}" alt="чек" style="max-width:100%;border-radius:12px;margin-top:6px"><button class="mini-btn" id="photoDel">убрать фото</button>` : ''}</div></div>`;
 function bindPhotoRow(d, sync) {
   if (S.edit && d.photo === undefined) DB.get(photoKey(S.edit)).then(p => { d.photo = p || ''; if (p && S.tab === 'add' && S.draft === d) { sync(); renderAdd(); } });

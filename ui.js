@@ -12,9 +12,9 @@ const FOLD_TABS = ['today', 'overview', 'analytics', 'budget', 'goals', 'more', 
 const FOLD_OPEN = {
   today: t => !/^(Шкалы|Деньги)/.test(t),
   overview: t => /^Внимание/.test(t),
-  analytics: t => /^Итоги/.test(t),
+  analytics: t => /^(Итоги|Динамика|Расходы по дням|Куда)/.test(t),
   budget: (t, i) => i === 0,
-  goals: () => true,
+  goals: t => !/^Новая/.test(t),
   char: (t, i) => i === 0,
   more: () => false,
   report: () => true,
@@ -72,5 +72,5 @@ function donut(items, center, sub) {
     ${list.map(i => `<div class="cb" data-tip="${esc(i.label + '|' + money(i.value) + ' · ' + Math.round(i.value / tot * 100) + '%')}"><div class="cb-t"><span>${esc(i.label)}</span><span><b>${money(i.value)}</b> <span class="sub">${Math.round(i.value / tot * 100)}%</span></span></div><div class="cb-bar"><i style="width:${Math.max(2, i.value / mx * 100)}%"></i></div></div>`).join('')}
     ${sub ? `<div class="cb-sub">${sub}</div>` : ''}</div>`;
 }
-// цвет категорий в списках — один, фирменный
-function catColors() { const m = {}; for (const c of S.cfg.exp) m[c.cat] = 'var(--c1)'; return m; }
+// цвет закреплён за категорией и одинаков на всех экранах
+function catColors() { const m = {}; S.cfg.exp.forEach((c, i) => { m[c.cat] = `var(--c${i % 8 + 1})`; }); return m; }

@@ -4,61 +4,60 @@
 // ---------- Главная ----------
 function homeHtml(m, x) {
   const { ps, total, sav, inc, help, exp, bud, warns, b } = x;
-  const regular = totals(balances(m)).free;
   const t = today();
-  const pays = allPayments().length ? payCalendar(dAdd(t, -45), dAdd(t, 14)).filter(r => r.p.kind === 'out' && (r.status === 'overdue' || (r.due >= t && r.status !== 'paid' && r.status !== 'skipped'))).slice(0, 4) : [];
+  const pays = allPayments().length ? payCalendar(dAdd(t, -45), dAdd(t, 14)).filter(r => r.p.kind === 'out' && (r.status === 'overdue' || (r.due >= t && r.status !== 'paid' && r.status !== 'skipped'))).slice(0, 3) : [];
   const ratio = bud.plan ? bud.fact / bud.plan : 0, left = bud.plan - bud.fact;
-  const sum = (l, v, extra = '') => `<div class="sumcell"><div class="l">${l}</div><div class="v">${money(v)}</div>${extra}</div>`;
+  const head = (title, key, label = 'Все') => `<div class="sech"><h3>${title}</h3>${key ? `<button class="link" data-home="${key}">${label} ›</button>` : ''}</div>`;
+  const gl = goals().some(g => !g.archived) ? goalsSummary(pocketState(mkey(t))).infos.filter(i => !i.done).slice(0, 3) : [];
+  const last = live().filter(o => !isPocketOp(o)).sort((a, z) => (z.date + z.createdAt).localeCompare(a.date + a.createdAt));
+  const seen = new Set(), recent = last.filter(o => !o.groupId || (!seen.has(o.groupId) && seen.add(o.groupId))).slice(0, 4);
   return `${maturityHtml()}${monthCloseHtml()}
   <div class="home">
-  <section class="hero" data-why="" role="button" tabindex="0">
-    <div class="l">Свободно после резервов</div>
-    <div class="big ${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</div>
-    <div class="s">Показать расчёт ›</div>
+  <section class="balance">
+    <div class="l">Всего на счетах</div><div class="big">${money(total)}</div>
+    <button class="freeline" data-why=""><span>Можно потратить</span><b class="${ps.free < 0 ? 'neg' : ''}">${money(ps.free)}</b><i>расчёт ›</i></button>
+    <div class="base">накопления ${money(sav)} · в резерве ${money(ps.inPockets)}</div>
+    <div class="flow"><div><span>Поступления</span><b class="pos">+${money(inc + help)}</b>${help ? `<em>из них помощь ${money(help)}</em>` : ''}</div><div><span>Расходы</span><b class="neg">−${money(exp)}</b></div></div>
+    <div class="accstrip">${S.cfg.accounts.filter(a => !a.closed || r2(b[a.name])).map(a => `<button data-home="acc"><span>${esc(a.name)}</span><b>${fmt(b[a.name], accCur(a))}</b></button>`).join('')}</div>
   </section>
-  <section class="sumrow">${sum('На обычных счетах', regular)}${sum('В резерве', ps.inPockets)}${sum('Накопления', sav)}</section>
-  <section class="card pad">
-    <div class="sech"><h3>Расходы и план</h3><button class="link" data-home="budget">План ›</button></div>
-    <div class="bignum">${money(exp)}${bud.plan ? ` <span class="of">из ${money(bud.plan)}</span>` : ''}</div>
-    ${bud.plan ? `<div class="bar ${ratio > 1 ? 'over' : ratio > .8 ? 'warn' : ''}" role="img" aria-label="Потрачено ${Math.round(ratio * 100)}% плана"><i style="width:${Math.min(100, ratio * 100)}%"></i></div>
-    <div class="sub ${left < 0 ? 'neg' : ''}">${left >= 0 ? 'Осталось по плану ' + money(left) : '⚠ Перерасход ' + money(-left)} · ${Math.round(ratio * 100)}%</div>` : '<div class="sub">План на месяц не задан. <button class="link" data-home="cat">Задать ›</button></div>'}
-    <div class="inout"><span>Доход <b class="pos">${money(inc)}</b></span><span>Помощь <b>${money(help)}</b></span></div>
+  ${warns.some(w => w[0] === 'warn') ? `<section class="wide">${warnsHtml(warns.filter(w => w[0] === 'warn'))}</section>` : ''}
+  ${live().length ? '' : '<section class="sec wide"><b>Пока нет операций</b><div class="sub">Запиши первую трату или доход.</div><button class="btn" data-home="add">Добавить операцию</button></section>'}
+  <section class="sec">${head('Движение денег', 'an', 'Аналитика')}${homeChart(m)}</section>
+  <section class="sec">${head('Бюджет', 'budget', 'План')}
+    ${bud.plan ? `<div class="bignum">${money(bud.fact)} <span class="of">из ${money(bud.plan)}</span></div>
+    <div class="bar ${ratio > 1 ? 'over' : ratio > .8 ? 'warn' : ''}" role="img" aria-label="Потрачено ${Math.round(ratio * 100)}% плана"><i style="width:${Math.min(100, ratio * 100)}%"></i></div>
+    <div class="sub ${left < 0 ? 'neg' : ''}">${left >= 0 ? 'Осталось ' + money(left) : 'Перерасход ' + money(-left)} · ${Math.round(ratio * 100)}%</div>` : '<div class="sub">План на месяц не задан.</div><button class="link" data-home="cat">Задать план ›</button>'}
   </section>
-  <section class="card pad">
-    <div class="sech"><h3>Ближайшие платежи</h3><button class="link" data-home="pay">Все ›</button></div>
-    ${pays.length ? pays.map(r => `<div class="row"><div class="grow"><div class="t">${esc(r.p.name)}</div><div class="sub ${r.status === 'overdue' ? 'neg' : ''}">${r.status === 'overdue' ? '⚠ просрочен · ' : ''}${dHuman(r.due)} · ${money(r.left)}</div></div><button class="btn small" data-homepay="${r.p.id}|${r.due}">Оплатить</button></div>`).join('')
-    : `<div class="sub">${allPayments().length ? 'В ближайшие две недели платить нечего.' : 'Добавь абонемент, связь или рассрочку, чтобы видеть сроки.'}</div>`}
+  <section class="sec">${head('Цели', 'goals')}${gl.length ? gl.map(i => `<button class="goalmini" data-goal="${i.g.id}"><span><b>${esc(i.g.name)}</b><em>${Math.round(i.pct * 100)}%</em></span><div class="bar"><i style="width:${i.pct * 100}%"></i></div><small>${money(i.saved)} из ${money(i.target)}</small></button>`).join('') : '<div class="sub">Целей пока нет.</div><button class="link" data-home="goals">Добавить цель ›</button>'}</section>
+  <section class="sec">${head('Ближайшие платежи', 'pay')}
+    ${pays.length ? pays.map(r => `<div class="row"><div class="grow"><div class="t">${esc(r.p.name)}</div><div class="sub ${r.status === 'overdue' ? 'neg' : ''}">${r.status === 'overdue' ? 'просрочен · ' : ''}${dHuman(r.due)} · ${money(r.left)}</div></div><button class="btn small light" data-homepay="${r.p.id}|${r.due}">Оплатить</button></div>`).join('')
+    : `<div class="sub">${allPayments().length ? 'В ближайшие две недели платить нечего.' : 'Добавь связь, абонемент или рассрочку, чтобы видеть сроки.'}</div>`}
   </section>
-  ${live().length ? '' : '<section class="card pad wide"><b>Пока нет операций</b><div class="sub">Запиши первую трату или доход.</div><button class="btn" data-home="add">+ Добавить операцию</button></section>'}
-  <section class="wide">${warns.some(w => w[0] !== 'ok') ? warnsHtml(warns) : ''}</section>
-  <details class="card pad" data-homefold="acc"><summary><h3>Мои счета</h3><b>${money(total)}</b></summary>
-    ${S.cfg.accounts.filter(a => !a.closed || r2(b[a.name])).map(a => accRow(a, b[a.name])).join('')}
-    ${debts().length || assets().length ? `<div class="row"><span>Чистый капитал</span><b>${money(capital().net)}</b></div>` : ''}
-    <div class="links"><button class="link" data-home="acc">Настроить счета ›</button><button class="link" data-home="cap">Долги и активы ›</button></div>
-  </details>
-  <details class="card pad" data-homefold="chart"><summary><h3>График расходов</h3><b>6 мес</b></summary>${homeChart(m)}<button class="link" data-home="an">Вся аналитика ›</button></details>
+  <section class="sec wide">${head('Последние операции', 'ops')}${recent.length ? `<div class="ops">${recent.map(opRow).join('')}</div>` : '<div class="sub">Пока пусто.</div>'}</section>
+  ${warns.some(w => w[0] === 'info') ? `<section class="wide">${warnsHtml(warns.filter(w => w[0] === 'info'))}</section>` : ''}
   </div>`;
 }
 function homeChart(M) {
   vizTipInit();
-  const from = mStart(mshift(M, -5)), bm = byMonth(from < S.cfg.startDate ? mStart(mkey(S.cfg.startDate)) : from, mEnd(M));
-  return barChart(bm.map(x => mShort(x.M)), [{ name: 'Расходы', color: 'var(--c1)', vals: bm.map(x => x.exp) }], null, { tipTitle: bm.map(x => mlabel(x.M)), aria: 'Расходы по месяцам' })
-    + `<table class="t tsm"><tr><th>Месяц</th><th>Расходы</th></tr>${bm.map(x => `<tr><td>${mlabel(x.M)}</td><td>${money(x.exp)}</td></tr>`).join('')}</table>`;
+  const n = S.homeN || 6, from = mStart(mshift(M, -(n - 1))), bm = byMonth(from < S.cfg.startDate ? mStart(mkey(S.cfg.startDate)) : from, mEnd(M));
+  return `<div class="periods">${[3, 6, 12].map(k => `<button class="${k === n ? 'on' : ''}" data-homen="${k}">${k} мес</button>`).join('')}</div>`
+    + barChart(bm.map(x => mShort(x.M)), [{ name: 'Поступления', color: 'var(--greenInk)', vals: bm.map(x => r2(x.inc + x.help)) }, { name: 'Расходы', color: 'var(--red)', vals: bm.map(x => x.exp) }], null, { tipTitle: bm.map(x => mlabel(x.M)), aria: 'Поступления и расходы по месяцам' });
 }
 function bindHome() {
-  const go = { budget: () => { S.btab = 'plan'; setTab('budget'); }, pay: () => goTo('pay'), acc: () => goTo('acc'), cat: () => goTo('cat'), cap: () => goTo('cap'), an: () => setTab('analytics'),
-    add: () => { S.edit = null; S.draft = null; S.backTab = 'overview'; setTab('add'); } };
+  const go = { budget: () => { S.btab = 'plan'; setTab('budget'); }, pay: () => goTo('pay'), acc: () => goTo('acc'), cat: () => goTo('cat'), an: () => setTab('analytics'), ops: () => setTab('history'), goals: () => setTab('goals'),
+    add: quickAdd };
   document.querySelectorAll('[data-home]').forEach(el => el.onclick = () => go[el.dataset.home]());
   document.querySelectorAll('[data-homepay]').forEach(el => el.onclick = () => { const [id, due] = el.dataset.homepay.split('|'); payNow(id, due); });
-  const open = S.homeOpen || (S.homeOpen = {});
-  document.querySelectorAll('[data-homefold]').forEach(d => { d.open = !!open[d.dataset.homefold]; d.addEventListener('toggle', () => { open[d.dataset.homefold] = d.open; }); });
+  document.querySelectorAll('[data-homen]').forEach(el => el.onclick = () => { S.homeN = +el.dataset.homen; const y = scrollY; render(); scrollTo(0, y); });
+  document.querySelectorAll('[data-goal]').forEach(el => el.onclick = () => { setTab('goals'); goalDetails(el.dataset.goal); });
+  bindOpRows($('#view'));
 }
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('[role="button"][data-why], [role="button"][data-go]')) { e.preventDefault(); e.target.click(); } });
 
 // ---------- Меню профиля ----------
 async function profileMenu() {
-  const items = [['more', '⚙ Настройки и оформление'], ['tools', '🧮 Инструменты'], ['capital', '🏛 Долги и активы'], ['report', '📄 Отчёт'], ['import', '📥 Импорт выписки']];
-  if (!financeOnly()) items.push(['today', '☀ Мой день'], ['plan', '🗓 Расписание'], ['char', '✨ Персонаж']);
+  const items = [['more', 'Настройки и оформление'], ['tools', 'Инструменты'], ['capital', 'Долги и активы'], ['report', 'Отчёт'], ['import', 'Импорт выписки']];
+  if (!financeOnly()) items.push(['today', 'Мой день'], ['plan', 'Расписание'], ['char', 'Персонаж']);
   const v = await dialog('<b style="font-size:17px">Меню</b>', [...items.map(([v2, t]) => ({ t, v: v2, light: true })), { t: 'Закрыть', v: '' }]);
   if (!v) return;
   if (v === 'tools' || v === 'capital') { S.btab = v; return setTab('budget'); }
@@ -73,7 +72,7 @@ function appearanceHtml() {
     <span class="tn">${cur === id ? '✓ ' : ''}${label}</span></button>`;
   return `<div class="card pad" id="secTheme"><h3>Оформление</h3><div class="thumbs">
     ${Object.entries(THEMES).map(([id, th]) => thumb(id, th.name, th)).join('')}
-    ${thumb('auto', 'Как в системе', THEMES.soft, `<s style="background:${THEMES.evening.bg}"></s>`)}
+    ${thumb('auto', 'Как в системе', THEMES.clear, `<s style="background:${THEMES.evening.bg}"></s>`)}
   </div></div>`;
 }
 document.addEventListener('click', async e => {

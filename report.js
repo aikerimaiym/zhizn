@@ -20,8 +20,8 @@ function renderReport() {
   const cats = R.b.cats.filter(c => c.plan || c.fact).sort((x, y) => y.fact - x.fact);
   $('#view').innerHTML = `<div class="noprint" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
       <button class="btn small light" id="rpBack" style="margin:0">‹ Назад</button>
-      <button class="btn small" id="rpPdf" style="margin:0">🖨 Сохранить PDF</button>
-      <button class="btn small" id="rpXlsx" style="margin:0">⬇ Скачать Excel</button></div>
+      <button class="btn small" id="rpPdf" style="margin:0">Сохранить PDF</button>
+      <button class="btn small" id="rpXlsx" style="margin:0">Скачать Excel</button></div>
     <div class="muted noprint">Месяц выбирается стрелками вверху. PDF: в окне печати выбери «Сохранить как PDF».</div>
     <div class="report">
     <h1 class="rp-title">Финансовый отчёт · ${mlabel(R.M)}</h1>

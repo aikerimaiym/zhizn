@@ -64,8 +64,8 @@ const shopPerson = () => S.cfg.shopPerson || '';   // за кого чаще в�
 function debtRow(d) {
   if (S.edit) return '';
   const open = debts().map(x => ({ x, rest: debtBalance(x) })).filter(i => i.rest > 0);
-  const shop = d.type === 'Расход' && !d.split ? `<button class="chip" id="forShop">🤝 Купила за других — вернут</button>` : '';
-  return `<div class="quick">${open.map(({ x, rest }) => `<button class="chip" data-qdebt="${x.id}">${isLent(x) ? '💰 Вернули' : '💳 Оплатить'}: ${esc(x.name)} · ${money(rest)}</button>`).join('')}${shop}<button class="chip" id="textEntry">✍ Несколько трат текстом</button></div>`;
+  const shop = d.type === 'Расход' && !d.split ? `<button class="chip" id="forShop">Купила за других — вернут</button>` : '';
+  return `<div class="quick">${open.map(({ x, rest }) => `<button class="chip" data-qdebt="${x.id}">${isLent(x) ? 'Вернули' : 'Оплатить'}: ${esc(x.name)} · ${money(rest)}</button>`).join('')}${shop}<button class="chip" id="textEntry">Несколько трат текстом</button></div>`;
 }
 function bindDebtRow(d, sync) {
   document.querySelectorAll('[data-qdebt]').forEach(b => b.onclick = () => {
@@ -126,7 +126,7 @@ function curApply(d, op) {
 function dstRowHtml(d) {
   if (S.edit || !(d.type === 'Доход' || d.type === 'Помощь')) return '';
   const list = pocketState(S.month).list.filter(p => !p.linkSavings);
-  return `<label class="f">Для чего эти деньги <span class="muted">(необязательно — сразу в карман)</span></label><select class="in" id="dst"><option value="">Распределю потом</option>${list.map(p => `<option value="${esc(p.name)}" ${d.dst === p.name ? 'selected' : ''}>${esc((p.kind === 'goal' ? '🎯 ' : '') + (p.label || p.name))}</option>`).join('')}</select>`;
+  return `<label class="f">Для чего эти деньги <span class="muted">(необязательно — сразу в карман)</span></label><select class="in" id="dst"><option value="">Распределю потом</option>${list.map(p => `<option value="${esc(p.name)}" ${d.dst === p.name ? 'selected' : ''}>${esc((p.kind === 'goal' ? '' : '') + (p.label || p.name))}</option>`).join('')}</select>`;
 }
 
 // ---------- Несколько трат одним текстом ----------
@@ -141,7 +141,7 @@ function parseSpends(text) {
 }
 async function textEntry() {
   const raw = await dialog(
-    `<b>✍ Несколько трат текстом</b><div class="muted">Например: кофе 1500, такси 2000. Каждую трату можно с новой строки.</div>
+    `<b>Несколько трат текстом</b><div class="muted">Например: кофе 1500, такси 2000. Каждую трату можно с новой строки.</div>
      <textarea class="in" data-dval rows="5" style="margin-top:8px"></textarea>`,
     [{ t: 'Дальше', v: el => el.querySelector('[data-dval]').value }, { t: 'Отмена', v: null, light: true }],
     el => el.querySelector('[data-dval]').focus());

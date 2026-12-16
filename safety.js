@@ -39,7 +39,7 @@ function deletedHtml() {
   const seen = new Set(), rows = [];
   for (const o of list) { if (o.groupId) { if (seen.has(o.groupId)) continue; seen.add(o.groupId); } rows.push(o); if (rows.length >= 30) break; }
   if (!rows.length) return '';
-  return `<details class="card" style="padding:4px 12px"><summary class="muted" style="font-weight:600">🗑 Удалённые (${rows.length})</summary>${rows.map(o => `<div class="row"><div style="flex:1;min-width:0"><div class="t">${esc(o.comment || o.sub || o.person || o.type)}</div><div class="sub">${dShort(o.date)} · ${esc(o.type)} · ${esc(o.account)}${o.groupId ? ' · чек из частей' : ''}</div></div><span>${fmt(Math.abs(o.amount), curOf(o.account))} <button class="btn small light" data-restore="${o.id}" style="margin:0;padding:4px 8px">Вернуть</button></span></div>`).join('')}</details>`;
+  return `<details class="card" style="padding:4px 12px"><summary class="muted" style="font-weight:600">Удалённые (${rows.length})</summary>${rows.map(o => `<div class="row"><div style="flex:1;min-width:0"><div class="t">${esc(o.comment || o.sub || o.person || o.type)}</div><div class="sub">${dShort(o.date)} · ${esc(o.type)} · ${esc(o.account)}${o.groupId ? ' · чек из частей' : ''}</div></div><span>${fmt(Math.abs(o.amount), curOf(o.account))} <button class="btn small light" data-restore="${o.id}" style="margin:0;padding:4px 8px">Вернуть</button></span></div>`).join('')}</details>`;
 }
 async function restoreOp(id) {
   const o = S.ops.find(x => x.id === id); if (!o) return;
@@ -71,13 +71,13 @@ function monthCloseHtml() {
   if (!snap) return `<div class="info">${mlabel(M)} закончился. <button class="btn small" data-close="${M}" style="margin:6px 0 0">Закрыть месяц</button><div class="muted">Приложение запомнит итоги и предупредит, если прошлое изменится.</div></div>`;
   const names = { inc: 'Доход', help: 'Помощь', exp: 'Расход' };   // остаток считается по текущим курсам — по нему не сравниваем
   const diff = Object.keys(names).filter(k => Math.abs(snap[k] - now[k]) >= 1);
-  if (!diff.length) return `<div class="ok">🔒 ${mlabel(M)} закрыт ${dShort(snap.at)}: расход ${money(snap.exp)}, остаток ${money(snap.total)}</div>`;
+  if (!diff.length) return `<div class="ok">${mlabel(M)} закрыт ${dShort(snap.at)}: расход ${money(snap.exp)}, остаток ${money(snap.total)}</div>`;
   return `<div class="warn">⚠ Пересчитано после закрытия: ${diff.map(k => `${names[k]} был ${money(snap[k])}, стал ${money(now[k])}`).join('; ')}. <button class="btn small light" data-close="${M}" style="margin:6px 0 0">Принять новые цифры</button></div>`;
 }
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-close]'); if (!el) return;
   const M = el.dataset.close; S.cfg.closed = { ...(S.cfg.closed || {}), [M]: { at: today(), ...monthSums(M) } };
-  await saveCfg(); toast('🔒 Месяц закрыт'); render(); finAward().catch(() => {});
+  await saveCfg(); toast('Месяц закрыт'); render(); finAward().catch(() => {});
 });
 
 // ---------- Синхронизация: предупреждение ----------
@@ -85,7 +85,7 @@ function syncWarn() {
   if (!live().length) return null;
   if (!Sync.enabled()) return ['warn', '⚠ Синхронизация выключена — данные только на этом устройстве. «Настройки → Данные»', 'sync'];
   const st = Sync.state();
-  if (st.last && Date.now() - st.last > 3 * 864e5) return ['warn', `⚠ Нет синхронизации с ${new Date(st.last).toLocaleDateString('ru-RU')} — нажми ☁ вверху`, 'sync'];
+  if (st.last && Date.now() - st.last > 3 * 864e5) return ['warn', `⚠ Нет синхронизации с ${new Date(st.last).toLocaleDateString('ru-RU')} — нажми вверху`, 'sync'];
   return null;
 }
 
@@ -115,7 +115,7 @@ const Vault = {
     if (!file || file.app !== 'zhizn-enc') return file;
     let pass = this.get();
     if (!pass && interactive) pass = await askText('Файл на Google Диске защищён паролем. Введи пароль:');
-    if (!pass) throw new Error('нужен пароль на файл — нажми ☁ вверху');
+    if (!pass) throw new Error('нужен пароль на файл — нажми вверху');
     try { const d = await this.open(file, pass); this.set(pass); return d; }
     catch (e) { this.set(''); throw new Error('неверный пароль на файл'); }
   },
@@ -129,7 +129,7 @@ const Vault = {
 };
 function vaultHtml() {
   if (!Sync.enabled()) return '';
-  return `<div style="margin-top:6px">${Vault.get() ? '🔐 Файл в облаке защищён паролем <button class="btn small light" id="vaultOff">Убрать пароль</button>' : '<button class="btn small light" id="vaultOn">🔐 Пароль на файл в облаке</button>'}</div>`;
+  return `<div style="margin-top:6px">${Vault.get() ? 'Файл в облаке защищён паролем <button class="btn small light" id="vaultOff">Убрать пароль</button>' : '<button class="btn small light" id="vaultOn">Пароль на файл в облаке</button>'}</div>`;
 }
 document.addEventListener('click', async e => {
   if (e.target.closest('#vaultOn')) Vault.setup();
