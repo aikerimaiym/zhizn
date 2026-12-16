@@ -341,11 +341,17 @@ label.f{font-size:13.5px}
 
 /* ================= Дизайн-токены и темы ================= */
 [data-theme="soft"]{color-scheme:light;
-  --bg:#FBF6EC; --card:#FFFFFF; --ink:#332C40; --muted:#645B75; --line:#E2D9EB;
-  --lilac:#EBE3F6; --lilac2:#7A5AAE; --accent:#5E4291; --onAccent:#FFFFFF;
-  --powder:#FBE5DA; --blue:#E1EEF9; --green:#E2F0E7; --greenInk:#2F7049; --red:#B23A57; --redBg:#F9DEE2;
-  --grid:#EEE8F4; --barFrom:#B49AD9;
-  --c1:#7A5AAE; --c2:#C9704F; --c3:#3F7FB5; --c4:#B0587F; --c5:#7A5AAE; --c6:#C9704F; --c7:#3F7FB5; --c8:#B0587F; --cOther:#C9C1D4}
+  --bg:#FFE9DC; --card:#FFF9F5; --ink:#33211A; --muted:#765A4E; --line:#F2CDBB;
+  --lilac:#FFD3BC; --lilac2:#A34A22; --accent:#8F3D18; --onAccent:#FFFFFF;
+  --powder:#F9D5DA; --blue:#FBE3C8; --green:#E3EFD9; --greenInk:#3D6B2A; --red:#A61E4D; --redBg:#F9D5DA;
+  --grid:#F6DDCF; --barFrom:#D98B66;
+  --c1:#A34A22; --c2:#1F7A72; --c3:#A61E4D; --c4:#8A6D0B; --c5:#31649B; --c6:#7A4A96; --c7:#4C7A2E; --c8:#6B4A3A; --cOther:#D6BCB0}
+[data-theme="mint"]{color-scheme:light;
+  --bg:#DCEFE6; --card:#F8FDFB; --ink:#12302A; --muted:#4A655E; --line:#BEDDD0;
+  --lilac:#BFE3D3; --lilac2:#0F6B58; --accent:#0C5948; --onAccent:#FFFFFF;
+  --powder:#F6E0E4; --blue:#C9E4EE; --green:#CFEBD9; --greenInk:#1C6B32; --red:#A62B52; --redBg:#F6DCE2;
+  --grid:#D3E9DF; --barFrom:#5FB39C;
+  --c1:#0F6B58; --c2:#B25B1D; --c3:#A62B52; --c4:#8A6D0B; --c5:#2466A8; --c6:#6D4BA3; --c7:#5A7A1F; --c8:#8A4B36; --cOther:#AFC9C0}
 :root,[data-theme="clear"]{color-scheme:light;
   --bg:#F7F8FC; --card:#FFFFFF; --ink:#171923; --muted:#656A79; --line:#E6E8F0;
   --lilac:#ECEBFD; --lilac2:#6255E7; --accent:#4F42D6; --onAccent:#FFFFFF;
@@ -601,3 +607,6 @@ details.fold[open]>summary{margin-bottom:2px;padding-left:2px}
 .amount{color:var(--ink)}
 .btn{border-radius:12px}
 .in,select.in,textarea.in{color:var(--ink);background:var(--card)}
+
+.autotheme{display:flex;gap:8px;align-items:center;min-height:44px;color:var(--ink);margin-top:8px}
+.thumb .pv{height:84px}

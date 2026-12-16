@@ -67,18 +67,22 @@ async function profileMenu() {
 // ---------- Настройки → Оформление ----------
 function appearanceHtml() {
   const cur = themeChoice();
-  const thumb = (id, label, th, extra = '') => `<button class="thumb ${cur === id ? 'on' : ''}" data-theme-pick="${id}" aria-pressed="${cur === id}">
-    <span class="pv" style="background:${th.bg}">${extra}<i style="background:${th.card}"><em style="background:${th.accent}"></em></i><i style="background:${th.card}"><em style="background:${th.a}"></em><em style="background:${th.b}"></em></i><u style="background:${th.accent}"></u></span>
+  const thumb = (id, label, th) => `<button class="thumb ${cur === id ? 'on' : ''}" data-theme-pick="${id}" aria-pressed="${cur === id}">
+    <span class="pv" style="background:${th.bg}"><i style="background:${th.card}"><em style="background:${th.accent}"></em></i><i style="background:${th.card}"><em style="background:${th.a}"></em><em style="background:${th.b}"></em></i><u style="background:${th.accent}"></u></span>
     <span class="tn">${cur === id ? '✓ ' : ''}${label}</span></button>`;
   return `<div class="card pad" id="secTheme"><h3>Оформление</h3><div class="thumbs">
     ${Object.entries(THEMES).map(([id, th]) => thumb(id, th.name, th)).join('')}
-    ${thumb('auto', 'Как в системе', THEMES.clear, `<s style="background:${THEMES.evening.bg}"></s>`)}
-  </div></div>`;
+  </div><label class="f autotheme"><input type="checkbox" id="themeAuto" ${cur === 'auto' ? 'checked' : ''}> Как в системе: светлая днём, тёмная при тёмном режиме телефона</label></div>`;
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-theme-pick]'); if (!b) return;
   setTheme(b.dataset.themePick); S.cfg.theme = b.dataset.themePick; await saveCfg();
   const box = $('#secTheme'); if (box) box.outerHTML = appearanceHtml();
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'themeAuto') return;
+  const v = e.target.checked ? 'auto' : document.documentElement.dataset.theme;
+  setTheme(v); S.cfg.theme = v; await saveCfg(); $('#secTheme').outerHTML = appearanceHtml();
 });
 // тема из профиля (после синхронизации или восстановления копии)
 function themeFromProfile() { if (S.cfg && S.cfg.theme && S.cfg.theme !== themeChoice()) setTheme(S.cfg.theme); }
