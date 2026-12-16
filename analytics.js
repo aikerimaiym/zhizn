@@ -326,6 +326,7 @@ function renderAnalytics() {
     ${sumBlock}${dyn}${where}${planFact}${avgBlock}${income}${pockGoals}${capBlock}${yearBlock}${balBlock}
     <p class="muted">Суммы в ${esc(CUR[baseCur()].sym)}; счета в другой валюте пересчитаны по курсу операции или текущему курсу. Ошибочные операции в итоги не входят.</p>`;
 
+  insightsAppend();
   $('#anBack').onclick = () => setTab('overview');
   $('#anReport').onclick = () => setTab('report');
   document.querySelectorAll('[data-anp]').forEach(b => b.onclick = () => { a.p = b.dataset.anp; if (a.p === 'm') S.month = S.month || cur; renderAnalytics(); });

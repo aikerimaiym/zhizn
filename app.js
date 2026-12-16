@@ -873,6 +873,7 @@ function renderOverview() {
   if (!warns.length) warns.push(['ok', '✓ Всё в порядке']);
   const topCats = bud.cats.filter(c => c.plan || c.fact).sort((a, b) => b.fact - a.fact);
   const people = S.cfg.people.map(p => ({ p: p.name, v: live().filter(o => o.person === p.name && mkey(o.date) === m && !validate(o) && TYPE[o.type].sign > 0).reduce((s, o) => s + opBase(o), 0) })).filter(x => x.v);
+  setTimeout(() => { if (S.tab === 'overview' && !$('[data-ovper]')) $('#view').insertAdjacentHTML('beforeend', periodHtml()); });
   $('#view').innerHTML = maturityHtml() + monthCloseHtml() + `
   <div class="cards">
     <div class="kpi blue"><div class="l">Всего денег</div><div class="v">${money(total)}</div><div class="s">на конец месяца</div></div>
