@@ -8,8 +8,10 @@ function applyMode() {
   if (financeOnly() && (S.tab === 'plan' || LIFE_TABS.includes(S.tab))) S.tab = 'overview';
 }
 const modeHtml = () => `<div class="card" style="padding:10px 12px"><label class="f" style="margin:0;font-size:15px;color:var(--ink)"><input type="checkbox" id="finOnly" ${financeOnly() ? 'checked' : ''}> <b>Только финансы</b></label>
-  <div class="muted">Скрывает в меню профиля «Мой день», «Расписание» и игру. Данные не удаляются.</div></div>`;
+  <div class="muted">Скрывает в меню профиля «Мой день», «Расписание» и игру. Данные не удаляются.</div>
+  <label class="f">Обращение ко мне</label><select class="in" id="addrSel">${[['f', 'В женском роде'], ['m', 'В мужском роде'], ['n', 'Нейтрально']].map(([k, l]) => `<option value="${k}" ${addressForm() === k ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`;
 document.addEventListener('change', async e => {
+  if (e.target.id === 'addrSel') { S.cfg.address = e.target.value; await saveCfg(); setTab('more'); return; }
   if (e.target.id !== 'finOnly') return;
   S.cfg.financeOnly = e.target.checked; await saveCfg(); applyMode(); setTab('more');
 });
