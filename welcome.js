@@ -21,7 +21,8 @@
       <label class="f" style="text-align:left">Что будешь вести?</label>
       <select class="in" id="wMode"><option value="all">Финансы, планы и игру</option><option value="fin">Только финансы</option></select>
       <button class="btn" id="wGo">Начать</button>
-      <button class="btn light" id="wSync">У меня уже есть данные — подключить Google Диск</button></div>`;
+      <button class="btn light" id="wSync">У меня уже есть данные — подключить Google Диск</button>
+      <div class="muted" style="margin-top:6px"><a href="privacy.html">Политика конфиденциальности</a></div></div>`;
     document.body.appendChild(el);
     const done = () => { localStorage.setItem('zhizn-welcome', '1'); el.remove(); };
     el.querySelector('#wGo').onclick = async () => {
