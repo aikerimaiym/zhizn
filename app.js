@@ -97,17 +97,16 @@ function defaultCfg() {
   return {
     version: 1, updatedAt: 0, // 0 = стартовые настройки: при синхронизации их заменят настоящие с другого устройства
     accounts: [
-      { name: 'Kaspi Gold', type: 'Карта', savings: false, start: 0, fact: null },
-      { name: 'Kaspi Депозит', type: 'Депозит', savings: true, start: 0, fact: null },
+      { name: 'Карта', type: 'Карта', savings: false, start: 0, fact: null },
+      { name: 'Депозит', type: 'Депозит', savings: true, start: 0, fact: null },
       { name: 'Наличные', type: 'Наличные', savings: false, start: 0, fact: null },
-      { name: 'Другой банк', type: 'Карта', savings: false, start: 0, fact: null },
     ],
     startDate: '2026-12-01',
     exp: JSON.parse(JSON.stringify(DEFAULT_EXP)),
     inc: JSON.parse(JSON.stringify(DEFAULT_INC)),
-    people: [{ name: 'Мама', role: 'Семья' }, { name: 'Папа', role: 'Семья' }, { name: 'Kaspi рассрочка', role: 'Банк' }],
+    people: [{ name: 'Родные', role: 'Семья' }, { name: 'Банк (рассрочка)', role: 'Банк' }],
     plans: [], // { month:'2026-12', cat, sub, amount } — особый план на месяц
-    lastAccount: 'Kaspi Gold',
+    lastAccount: 'Карта',
   };
 }
 async function saveCfg() { S.cfg.updatedAt = Date.now(); await DB.set('cfg', S.cfg); Sync.soon(); }
@@ -675,7 +674,7 @@ function renderCapital() {
     <div class="seg">${Object.entries(DEBT_KINDS).map(([k, l]) => `<button class="chip ${k === kind ? 'on' : ''}" data-dkind="${k}">${l}</button>`).join('')}</div>
     <label class="f">Название</label><input class="in" id="dName" value="${esc(ed ? ed.name : '')}" placeholder="${kind === 'installment' ? 'Например: Рассрочка на телефон' : kind === 'credit' ? 'Например: Кредит на машину' : kind === 'lent' ? 'Например: Айгерим до зарплаты' : 'Например: Заём у брата'}">
     <label class="f">${kind === 'lent' ? 'Кто должен' : 'Кому плачу (банк или человек)'}</label><select class="in" id="dPerson"><option value="">—</option>${S.cfg.people.map(p => `<option ${ed && p.name === ed.person ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}</select>
-    <div class="muted">Нет в списке? Добавь в «Настройки → Люди» (например, «Kaspi рассрочка» уже есть).</div>
+    <div class="muted">Нет в списке? Добавь в «Настройки → Люди» (для рассрочек уже есть «Банк (рассрочка)»).</div>
     <div class="grid2"><div><label class="f">${kind === 'lent' ? 'Сколько должны сейчас' : 'Остаток долга сейчас'}</label><input class="in" id="dBal" inputmode="decimal" value="${ed ? debtBalance(ed) : ''}"></div>
       <div><label class="f">На дату</label><input class="in" type="date" id="dDate" value="${today()}"></div></div>
     ${kind === 'lent' ? '' : `<div class="grid2"><div><label class="f">Платёж в месяц</label><input class="in" id="dMonthly" inputmode="decimal" value="${ed ? ed.monthly || '' : ''}"></div>
