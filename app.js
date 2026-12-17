@@ -565,7 +565,9 @@ function payCalendar(from, to) {
       const paid = r2(payMatches(p, due).reduce((s, o) => s + opBase(o), 0));
       const skipped = (S.cfg.intSkipped || []).includes(p.id + '|' + due);
       const status = skipped ? 'skipped' : paid >= p.amount * 0.99 ? 'paid' : paid > 0 ? 'partial' : due < t ? 'overdue' : dDiff(due, t) <= 3 ? 'soon' : 'planned';
-      rows.push({ p, due, paid, left: r2(Math.max(0, p.amount - paid)), status });
+      // проценты по депозиту: сколько банк начислил, столько и есть — не «частично», в строке фактическая сумма
+      const q = p.toSavings && paid > 0 && !skipped ? { ...p, amount: paid } : p;
+      rows.push({ p: q, due, paid, left: r2(Math.max(0, q.amount - paid)), status: q === p ? status : 'paid' });
     }
   }
   return rows.sort((a, b) => a.due.localeCompare(b.due));
