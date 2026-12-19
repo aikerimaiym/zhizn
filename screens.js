@@ -39,7 +39,7 @@ function startOp(type) {
 }
 function quickAdd() {
   const main = [['Расход', 'out'], ['Доход', 'in'], ['Перевод между счетами', 'swap'], ['Помощь', 'gift']];
-  const rest = TYPES.filter(t => !t.virt && !main.some(m => m[0] === t.t));
+  const rest = TYPES.filter(t => !main.some(m => m[0] === t.t));
   const game = !financeOnly() && (S.tab === 'plan' || LIFE_TABS.includes(S.tab));
   sheet(`<b>Что добавить?</b><div class="quickgrid">${main.map(([t, i]) => `<button data-op="${esc(t)}">${icon(i)}<span>${t === 'Перевод между счетами' ? 'Перевод' : t}</span></button>`).join('')}</div>
     <details><summary>Другие операции</summary>${rest.map(t => `<button class="line" data-op="${esc(t.t)}">${esc(t.t)}</button>`).join('')}</details>
