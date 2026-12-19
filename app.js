@@ -1026,7 +1026,7 @@ function renderAdd() {
   ${subs.length ? `<label class="f">Подкатегория</label><div class="seg">${subs.map(s => `<button class="chip ${s === d.sub ? 'on' : ''}" data-sub="${esc(s)}">${esc(s)}</button>`).join('')}</div>` : ''}`}
   ${d.type === 'Расход' ? splitBlock(d) : ''}
   ${T.person ? `<label class="f">Человек</label><div class="seg">${S.cfg.people.map(p => `<button class="chip ${p.name === d.person ? 'on' : ''}" data-person="${esc(p.name)}">${esc(p.name)}</button>`).join('')}</div>` : ''}
-  ${payLinkRow(d)}
+  ${refundRow(d)}${payLinkRow(d)}
   ${debtLinkRow(d)}
   ${dstRowHtml(d)}
   ${cashbackRowHtml(d)}${photoRowHtml(d)}
@@ -1042,7 +1042,7 @@ function renderAdd() {
   <button class="btn light" id="cancel">Отмена</button>`;
   const sync = () => { d.amount = $('#amount').value; d.account = $('#account').value; d.date = $('#date').value; d.comment = $('#comment').value; if ($('#to')) d.to = $('#to').value; if ($('#amountTo')) d.amountTo = $('#amountTo').value; if ($('#rate')) d.rate = $('#rate').value; if ($('#curRate')) { d.curRate = $('#curRate').value; d.charged = $('#charged').value; } if ($('#dst')) d.dst = $('#dst').value; if ($('#cashback')) d.cashback = $('#cashback').value; syncSplit(d); };
   simplifyAdd(d);
-  bindSplit(d, sync); bindDebtRow(d, sync); bindCurRow(d, sync); bindPhotoRow(d, sync);
+  bindRefundRow(d, sync); bindSplit(d, sync); bindDebtRow(d, sync); bindCurRow(d, sync); bindPhotoRow(d, sync);
   if ($('#textEntry')) $('#textEntry').onclick = textEntry;
   // Смена счёта меняет валюту → перерисовать (значок, курс, поле «получила»)
   $('#account').onchange = () => { sync(); d.rate = ''; renderAdd(); };
@@ -1055,8 +1055,8 @@ function renderAdd() {
   const showFx = () => { const el = $('#fxRate'); if (!el) return; const a = num($('#amount').value), b2 = num($('#amountTo').value);
     if (a > 0 && b2 > 0 && cTo) { const c1 = isMetal(cFrom) ? 'г' : symFrom, c2 = isMetal(cTo) ? 'г' : (CUR[cTo] || {}).sym; const rr = x => (+x.toFixed(x < 10 ? 4 : 2)).toLocaleString('ru-RU'); el.textContent = b2 >= a ? `Курс: 1 ${c1} = ${rr(b2 / a)} ${c2}` : `Курс: 1 ${c2} = ${rr(a / b2)} ${c1}`; } else el.textContent = ''; };
   if ($('#amountTo')) { $('#amountTo').oninput = showFx; $('#amount').oninput = showFx; showFx(); }
-  document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { sync(); d.type = b.dataset.type; d.cat = ''; d.sub = ''; delete d.debtId; renderAdd(); });
-  $('#moreType').onchange = e => { if (!e.target.value) return; sync(); d.type = e.target.value; d.cat = ''; d.sub = ''; delete d.debtId; renderAdd(); };
+  document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { sync(); d.type = b.dataset.type; d.cat = ''; d.sub = ''; delete d.debtId; delete d.refundOf; renderAdd(); });
+  $('#moreType').onchange = e => { if (!e.target.value) return; sync(); d.type = e.target.value; d.cat = ''; d.sub = ''; delete d.debtId; delete d.refundOf; renderAdd(); };
   document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { sync(); d.cat = b.dataset.cat; d.sub = ''; renderAdd(); });
   document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { sync(); d.sub = b.dataset.sub; renderAdd(); });
   document.querySelectorAll('[data-person]').forEach(b => b.onclick = () => { sync(); d.person = b.dataset.person; if (d.debtId) { const x = debts().find(y => y.id === d.debtId); if (x && x.person && x.person !== d.person) delete d.debtId; } renderAdd(); });
@@ -1074,7 +1074,8 @@ function renderAdd() {
     if (d.split) return saveSplit(d);
     const op = { ...d, amount: num(d.amount) }; const wantFav = !S.edit && d.fav, dst = S.edit || !(d.type === 'Доход' || d.type === 'Помощь') ? '' : d.dst, shop = d.shop && d.type === 'Заём выдан'; delete op.dst; delete op.shop; delete op.cashback; delete op.photo; delete op.photoNew;
     const cashback = !S.edit && d.type === 'Расход' && !d.cur ? num(d.cashback) : 0, photo = d.photoNew ? d.photo : null; delete op.fav; delete op.split; delete op.parts; delete op.pays;
-    if (T2.virt) { op.type = 'Расход'; op.refund = true; }
+    if (T2.virt) { op.type = 'Расход'; op.refund = true; } else delete op.refundOf;
+    if (!op.refundOf) delete op.refundOf;
     op.comment = (op.comment || '').trim();
     if (!T2.grp) { op.cat = ''; op.sub = ''; } if (!T2.person) op.person = ''; if (!T2.to) op.to = '';
     op.amountTo = T2.fx ? num(d.amountTo) : 0;
@@ -1227,6 +1228,37 @@ function autoFill(d) {
   if (T.grp && !d.cat && prev.cat) { d.cat = prev.cat; d.sub = prev.sub; parts.push(prev.cat + ' · ' + prev.sub); }
   if (T.person && !d.person && prev.person) { d.person = prev.person; parts.push(prev.person); }
   return parts.length ? `Подобрала по «${d.comment.trim()}»: ${parts.join(', ')}` : '';
+}
+// ---------- Возврат покупки: привязка к конкретной трате (refundOf = id траты) ----------
+// Сколько уже вернули по трате (сумма возвратов, привязанных к ней)
+function refundedOf(id) { return live().filter(x => x.refund && x.refundOf === id).reduce((s, x) => s - x.amount, 0); }
+// Траты, к которым можно привязать возврат: свежие сверху; выбранная — всегда в списке
+function refundCandidates(d) {
+  const list = live().filter(o => o.type === 'Расход' && !o.refund && !isPocketOp(o) && !o.groupId && !validate(o)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt).slice(0, 80);
+  if (d.refundOf && !list.some(o => o.id === d.refundOf)) { const sel = S.ops.find(o => o.id === d.refundOf); if (sel) list.unshift(sel); }
+  return list;
+}
+function refundRow(d) {
+  if (d.type !== 'Возврат покупки') return '';
+  const opts = refundCandidates(d).map(o => {
+    const back = refundedOf(o.id), dt = (o.date || '').split('-').reverse().slice(0, 2).join('.');
+    return `<option value="${o.id}" ${o.id === d.refundOf ? 'selected' : ''}>${esc(dt)} · ${esc(o.comment || o.cat)} · ${esc(fmt(o.amount, curOf(o.account)))}${back ? ' (уже вернули ' + esc(fmt(back, curOf(o.account))) + ')' : ''}</option>`;
+  }).join('');
+  return `<label class="f">За какую трату <span class="muted">(необязательно)</span></label><select class="in" id="refundOf"><option value="">— не выбирать, только категория —</option>${opts}</select>
+  <details style="margin-top:4px"><summary class="muted">Что это?</summary><div class="muted">Выбери трату, за которую вернули деньги: категория подставится сама, а на самой трате появится «Возвращено». Возвраты можно вносить по частям — например, от двух банков отдельными операциями.</div></details>`;
+}
+function bindRefundRow(d, sync) {
+  const el = $('#refundOf'); if (!el) return;
+  el.onchange = () => {
+    sync(); d.refundOf = el.value;
+    const o = d.refundOf && S.ops.find(x => x.id === d.refundOf);
+    if (o) {
+      d.cat = o.cat; d.sub = o.sub; if (!(d.comment || '').trim() && o.comment) d.comment = o.comment;
+      const left = o.amount - refundedOf(o.id);
+      if (!num(d.amount) && !o.origCur && left > 0) d.amount = String(left);
+    } else delete d.refundOf;
+    renderAdd();
+  };
 }
 // «Это оплата: …» — если у операции подходящие регулярные платежи
 function payLinkRow(d) {

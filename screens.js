@@ -98,6 +98,16 @@ function opRow(o) {
     <span class="opmid"><span class="opt">${v.err ? '<b class="neg">Ошибка · </b>' : ''}${esc(v.title)}</span><span class="opn">${esc(v.note)}</span></span>
     <span class="opsum k-${v.kind}">${esc(v.amount)}</span></button>`;
 }
+// Строки карточки про возвраты: у траты — «Возвращено N из M», у возврата — «За трату …»
+function refundInfoLines(o, line) {
+  const c = curOf(o.account);
+  if (o.refund) {
+    const src = o.refundOf && S.ops.find(x => x.id === o.refundOf);
+    return src ? line('За трату', `${src.date.split('-').reverse().slice(0, 2).join('.')} · ${src.comment || src.cat} · ${fmt(src.amount, curOf(src.account))}`) : '';
+  }
+  const back = o.type === 'Расход' ? refundedOf(o.id) : 0;
+  return back > 0 ? line('Возвращено', `${fmt(back, c)} из ${fmt(o.amount, c)}${back >= o.amount ? ' · полностью' : ''}`) : '';
+}
 function bindOpRows(root = document) { root.querySelectorAll('[data-opid]').forEach(b => b.onclick = () => opDetails(b.dataset.opid)); }
 function editOp(o) {
   S.opsScroll = scrollY; S.edit = o.id; S.editGroup = o.groupId || null; S.draft = o.groupId ? groupDraft(o.groupId) : { ...o }; S.autoHint = ''; setTab('add');
@@ -113,7 +123,7 @@ function opDetails(id) {
     ${line('Тип', o.refund ? 'Возврат покупки' : o.type)}${line('Дата', d)}${line('Счёт', v.T && v.T.to ? `${o.account} → ${o.to}` : v.byAcc ? '' : o.account)}
     ${v.byAcc ? v.grp.map(x => line(x.account, fmt(x.amount, curOf(x.account)))).join('') : ''}
     ${v.grp && !v.byAcc ? v.grp.map(x => line(`${x.cat} · ${x.sub}`, fmt(x.amount, v.c))).join('') : line('Категория', o.cat ? [o.cat, o.sub].filter(Boolean).join(' · ') : '')}
-    ${line('От кого / кому', o.person)}${line('Примечание', o.comment)}${o.origCur ? line('В валюте покупки', fmt(o.origAmount, o.origCur)) : ''}
+    ${line('От кого / кому', o.person)}${line('Примечание', o.comment)}${refundInfoLines(o, line)}${o.origCur ? line('В валюте покупки', fmt(o.origAmount, o.origCur)) : ''}
     ${v.T && !v.T.to && v.c !== baseCur() ? line('В основной валюте', money(opBase(o))) : ''}
     ${Object.keys(rest).map(n => line('Остаток после' + (Object.keys(rest).length > 1 ? ' · ' + n : ''), fmt(rest[n], curOf(n)))).join('')}
     <button class="btn" data-edit>Изменить</button>${o.groupId ? '' : '<button class="btn light" data-repeat>Повторить сегодня</button>'}<button class="btn danger" data-remove>${o.groupId ? 'Удалить весь чек' : 'Удалить'}</button>`, (el, close) => {
