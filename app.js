@@ -1057,7 +1057,7 @@ function renderAdd() {
   if ($('#amountTo')) { $('#amountTo').oninput = showFx; $('#amount').oninput = showFx; showFx(); }
   document.querySelectorAll('[data-type]').forEach(b => b.onclick = () => { sync(); d.type = b.dataset.type; d.cat = ''; d.sub = ''; delete d.debtId; delete d.refundOf; renderAdd(); });
   $('#moreType').onchange = e => { if (!e.target.value) return; sync(); d.type = e.target.value; d.cat = ''; d.sub = ''; delete d.debtId; delete d.refundOf; renderAdd(); };
-  document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { sync(); d.cat = b.dataset.cat; d.sub = ''; renderAdd(); });
+  document.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { sync(); d.cat = b.dataset.cat; d.sub = ''; const rs = d.refundOf && S.ops.find(x => x.id === d.refundOf); if (rs && !noCat(rs) && rs.cat !== d.cat) delete d.refundOf; renderAdd(); });
   document.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { sync(); d.sub = b.dataset.sub; renderAdd(); });
   document.querySelectorAll('[data-person]').forEach(b => b.onclick = () => { sync(); d.person = b.dataset.person; if (d.debtId) { const x = debts().find(y => y.id === d.debtId); if (x && x.person && x.person !== d.person) delete d.debtId; } renderAdd(); });
   document.querySelectorAll('[data-debtlink]').forEach(b => b.onclick = () => { sync(); d.debtId = b.dataset.debtlink; const x = debts().find(y => y.id === d.debtId); if (x && x.person) d.person = x.person; renderAdd(); });
@@ -1232,9 +1232,12 @@ function autoFill(d) {
 // ---------- Возврат покупки: привязка к конкретной трате (refundOf = id траты) ----------
 // Сколько уже вернули по трате (сумма возвратов, привязанных к ней)
 function refundedOf(id) { return live().filter(x => x.refund && x.refundOf === id).reduce((s, x) => s - x.amount, 0); }
-// Траты, к которым можно привязать возврат: свежие сверху; выбранная — всегда в списке
+// Трата без категории (не распределена): категории нет в настройках — например, после импорта выписки
+const noCat = o => !S.cfg.exp.some(c => c.cat === o.cat && c.subs.some(s => s.name === o.sub));
+// Траты, к которым можно привязать возврат: из выбранной категории + нераспределённые (пока категория не выбрана — все); свежие сверху; выбранная — всегда в списке
 function refundCandidates(d) {
-  const list = live().filter(o => o.type === 'Расход' && !o.refund && !isPocketOp(o) && !o.groupId && !validate(o)).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt).slice(0, 80);
+  const list = live().filter(o => o.type === 'Расход' && !o.refund && !isPocketOp(o) && !o.groupId && (!validate(o) || (noCat(o) && o.amount > 0 && S.cfg.accounts.some(a => a.name === o.account)))
+    && (!d.cat || o.cat === d.cat || noCat(o))).sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt - a.createdAt).slice(0, 80);
   if (d.refundOf && !list.some(o => o.id === d.refundOf)) { const sel = S.ops.find(o => o.id === d.refundOf); if (sel) list.unshift(sel); }
   return list;
 }
@@ -1245,7 +1248,7 @@ function refundRow(d) {
     return `<option value="${o.id}" ${o.id === d.refundOf ? 'selected' : ''}>${esc(dt)} · ${esc(o.comment || o.cat)} · ${esc(fmt(o.amount, curOf(o.account)))}${back ? ' (уже вернули ' + esc(fmt(back, curOf(o.account))) + ')' : ''}</option>`;
   }).join('');
   return `<label class="f">За какую трату <span class="muted">(необязательно)</span></label><select class="in" id="refundOf"><option value="">— не выбирать, только категория —</option>${opts}</select>
-  <details style="margin-top:4px"><summary class="muted">Что это?</summary><div class="muted">Выбери трату, за которую вернули деньги: категория подставится сама, а на самой трате появится «Возвращено». Возвраты можно вносить по частям — например, от двух банков отдельными операциями.</div></details>`;
+  <details style="margin-top:4px"><summary class="muted">Что это?</summary><div class="muted">Выбери трату, за которую вернули деньги. В списке — траты выбранной категории и те, что ещё не распределены по категориям (пока категория не выбрана — все). На самой трате появится «Возвращено». Возвраты можно вносить по частям — например, от двух банков отдельными операциями.</div></details>`;
 }
 function bindRefundRow(d, sync) {
   const el = $('#refundOf'); if (!el) return;
@@ -1253,7 +1256,7 @@ function bindRefundRow(d, sync) {
     sync(); d.refundOf = el.value;
     const o = d.refundOf && S.ops.find(x => x.id === d.refundOf);
     if (o) {
-      d.cat = o.cat; d.sub = o.sub; if (!(d.comment || '').trim() && o.comment) d.comment = o.comment;
+      if (!noCat(o)) { d.cat = o.cat; d.sub = o.sub; } if (!(d.comment || '').trim() && o.comment) d.comment = o.comment;
       const left = o.amount - refundedOf(o.id);
       if (!num(d.amount) && !o.origCur && left > 0) d.amount = String(left);
     } else delete d.refundOf;
